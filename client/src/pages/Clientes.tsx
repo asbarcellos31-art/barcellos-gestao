@@ -333,7 +333,11 @@ export default function Clientes() {
 
   const { data: vendedoresData } = trpc.clientes.listarVendedores.useQuery();
   const vendedores = vendedoresData || [];
-  const { data: dashData } = trpc.clientes.dashboard.useQuery(undefined, { enabled: abaAtiva === "dashboard" });
+  const [filtroFormaDash, setFiltroFormaDash] = useState<string>("");
+  const { data: dashData } = trpc.clientes.dashboard.useQuery(
+    filtroFormaDash ? { formaPagamento: filtroFormaDash } : undefined,
+    { enabled: abaAtiva === "dashboard" }
+  );
 
   // Produtos cadastrados no banco
   const { data: todosProdutos = [] } = trpc.produtos.listar.useQuery();
@@ -1150,8 +1154,31 @@ export default function Clientes() {
           total: r.total,
         }));
 
+        const FORMAS_DASH = ["BOLETO", "DÉBITO EM CONTA", "CARTÃO DE CRÉDITO", "DESCONTO EM FOLHA", "PIX", "SEM INFORMAÇÃO"];
+        const totalFormas = (d.porFormaPagamento || []).reduce((s: number, r: any) => s + r.total, 0);
+
         return (
           <div className="space-y-6">
+            {/* Filtro por forma de pagamento */}
+            <div className="bg-white rounded-xl shadow-sm p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-gray-700 mr-1">Forma de pagamento:</span>
+                {["", ...FORMAS_DASH].map(f => {
+                  const qtd = f ? (d.porFormaPagamento || []).find((r: any) => r.forma === f)?.total ?? 0 : totalFormas;
+                  const ativo = filtroFormaDash === f;
+                  return (
+                    <button key={f || "todas"} onClick={() => setFiltroFormaDash(f)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${ativo ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 border-gray-300 hover:border-blue-400"}`}>
+                      {f || "Todas"} <span className={ativo ? "text-blue-100" : "text-gray-400"}>({qtd})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {filtroFormaDash && (
+                <div className="text-xs text-gray-500 mt-2">Todos os números abaixo mostram só clientes com forma de pagamento <b>{filtroFormaDash}</b>. Contagens dos botões = clientes ativos.</div>
+              )}
+            </div>
+
             {/* KPIs */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-white rounded-xl shadow-sm p-4 border-l-4 border-blue-500">

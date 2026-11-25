@@ -1092,7 +1092,35 @@ export async function listarAniversariantesMes(mes?: number, statusFiltro?: stri
   return rows;
 }
 
-export async function dashboardBaseClientes() {
+// Formas de pagamento padronizadas (gravadas em clientes.formaPagamento)
+export const FORMAS_PAGAMENTO = ["BOLETO", "DÉBITO EM CONTA", "CARTÃO DE CRÉDITO", "DESCONTO EM FOLHA", "PIX"];
+
+export function normalizarFormaPagamento(v?: string | null): string | null {
+  const t = String(v || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  if (!t) return null;
+  if (t.includes("BOLETO")) return "BOLETO";
+  if (t.includes("DEBITO")) return "DÉBITO EM CONTA";
+  if (t.includes("CARTAO") || t.includes("CREDITO")) return "CARTÃO DE CRÉDITO";
+  if (t.includes("FOLHA") || t.includes("CONSIG")) return "DESCONTO EM FOLHA";
+  if (t.includes("PIX")) return "PIX";
+  return null;
+}
+
+let colunaFormaOk = false;
+export async function garantirColunaFormaPagamento() {
+  if (colunaFormaOk) return;
+  try { await queryPool("ALTER TABLE clientes ADD COLUMN formaPagamento VARCHAR(50) NULL"); } catch {}
+  colunaFormaOk = true;
+}
+
+export async function dashboardBaseClientes(formaPagamento?: string) {
+  await garantirColunaFormaPagamento();
+  // Filtro: "SEM INFORMAÇÃO" = clientes sem forma gravada
+  const filtroSql = !formaPagamento ? "1=1"
+    : formaPagamento === "SEM INFORMAÇÃO" ? "(formaPagamento IS NULL OR formaPagamento = '')"
+    : "formaPagamento = " + getPool().escape(formaPagamento);
+  const T = `(SELECT * FROM clientes WHERE ${filtroSql}) clientes`;
+
   const [
     porStatus,
     porEstado,
@@ -1101,10 +1129,11 @@ export async function dashboardBaseClientes() {
     porFaixaEtaria,
     produtosRaw,
     novosUltimos12,
+    porFormaPagamento,
   ] = await Promise.all([
     // 1. Por status
     queryPool<{ status: string; total: number }>(
-      `SELECT COALESCE(status, 'Sem status') as status, COUNT(*) as total FROM clientes GROUP BY status ORDER BY total DESC`
+      `SELECT COALESCE(status, 'Sem status') as status, COUNT(*) as total FROM ${T} GROUP BY status ORDER BY total DESC`
     ),
     // 2. Por estado — subquery para evitar ONLY_FULL_GROUP_BY
     queryPool<{ estado: string; total: number }>(
@@ -1122,16 +1151,16 @@ export async function dashboardBaseClientes() {
           WHEN cidade LIKE '%-%' THEN SUBSTRING_INDEX(cidade, '-', -1)
           ELSE 'Outros'
         END as estado
-        FROM clientes WHERE status = 'Ativo' AND cidade IS NOT NULL AND cidade != ''
+        FROM ${T} WHERE status = 'Ativo' AND cidade IS NOT NULL AND cidade != ''
        ) sub GROUP BY estado ORDER BY total DESC`
     ),
     // 3. Por vendedor (ativos)
     queryPool<{ vendedor: string; total: number }>(
-      `SELECT COALESCE(vendedor, 'Sem vendedor') as vendedor, COUNT(*) as total FROM clientes WHERE status = 'Ativo' GROUP BY vendedor ORDER BY total DESC LIMIT 10`
+      `SELECT COALESCE(vendedor, 'Sem vendedor') as vendedor, COUNT(*) as total FROM ${T} WHERE status = 'Ativo' GROUP BY vendedor ORDER BY total DESC LIMIT 10`
     ),
     // 4. Por cidade (top 12)
     queryPool<{ cidade: string; total: number }>(
-      `SELECT COALESCE(cidade, 'Nao informada') as cidade, COUNT(*) as total FROM clientes WHERE status = 'Ativo' AND cidade IS NOT NULL AND cidade != '' GROUP BY cidade ORDER BY total DESC LIMIT 12`
+      `SELECT COALESCE(cidade, 'Nao informada') as cidade, COUNT(*) as total FROM ${T} WHERE status = 'Ativo' AND cidade IS NOT NULL AND cidade != '' GROUP BY cidade ORDER BY total DESC LIMIT 12`
     ),
     // 5. Por faixa etária — subquery para evitar ONLY_FULL_GROUP_BY
     queryPool<{ faixa: string; total: number }>(
@@ -1144,19 +1173,24 @@ export async function dashboardBaseClientes() {
           WHEN TIMESTAMPDIFF(YEAR, dataNascimento, NOW()) < 70 THEN '60-69'
           ELSE '70+'
         END as faixa
-        FROM clientes WHERE status = 'Ativo' AND dataNascimento IS NOT NULL
+        FROM ${T} WHERE status = 'Ativo' AND dataNascimento IS NOT NULL
        ) sub GROUP BY faixa ORDER BY FIELD(faixa,'Ate 29','30-39','40-49','50-59','60-69','70+')`
     ),
     // 6. Campo produtos texto (pipe-separated) — parsing em JS
     queryPool<{ produtos: string }>(
-      `SELECT produtos FROM clientes WHERE status = 'Ativo' AND produtos IS NOT NULL AND produtos != ''`
+      `SELECT produtos FROM ${T} WHERE status = 'Ativo' AND produtos IS NOT NULL AND produtos != ''`
     ),
     // 7. Novos clientes por mês (últimos 12 meses)
     queryPool<{ mes: string; total: number }>(
       `SELECT DATE_FORMAT(createdAt, '%Y-%m') as mes, COUNT(*) as total
-       FROM clientes
+       FROM ${T}
        WHERE createdAt >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
        GROUP BY mes ORDER BY mes`
+    ),
+    // 8. Por forma de pagamento (ativos, sem aplicar o filtro, para mostrar o todo)
+    queryPool<{ forma: string; total: number }>(
+      `SELECT COALESCE(NULLIF(formaPagamento, ''), 'SEM INFORMAÇÃO') as forma, COUNT(*) as total
+       FROM clientes WHERE status = 'Ativo' GROUP BY forma ORDER BY total DESC`
     ),
   ]);
 
@@ -1198,7 +1232,7 @@ export async function dashboardBaseClientes() {
           WHEN TIMESTAMPDIFF(YEAR, dataNascimento, NOW()) < 70 THEN '60-69'
           ELSE '70+'
         END as faixa
-        FROM clientes WHERE status = 'Ativo' AND produtos IS NOT NULL AND produtos != '' AND dataNascimento IS NOT NULL
+        FROM ${T} WHERE status = 'Ativo' AND produtos IS NOT NULL AND produtos != '' AND dataNascimento IS NOT NULL
        ) sub`
     );
     const cruzMap: Record<string, Record<string, number>> = {};
@@ -1232,5 +1266,7 @@ export async function dashboardBaseClientes() {
     mixProdutos,
     novosUltimos12: novosUltimos12.map(r => ({ ...r, total: Number(r.total) })),
     cruzamentoProdutoFaixa,
+    porFormaPagamento: porFormaPagamento.map(r => ({ ...r, total: Number(r.total) })),
+    formaPagamentoFiltro: formaPagamento || null,
   };
 }

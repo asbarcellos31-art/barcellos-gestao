@@ -445,7 +445,8 @@ export const appRouter = router({
       .input(z.object({ status: z.string().optional() }))
       .query(({ input }) => listarClientes({ status: input.status, limit: 99999, offset: 0 })),
     dashboard: publicProcedure
-      .query(() => dashboardBaseClientes()),
+      .input(z.object({ formaPagamento: z.string().optional() }).optional())
+      .query(({ input }) => dashboardBaseClientes(input?.formaPagamento)),
   }),
   vendas: router({
     listar: publicProcedure

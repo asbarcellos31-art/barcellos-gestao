@@ -1592,6 +1592,89 @@ async function verificarTunel() {
   }
 }
 
+
+// ── Formas de pagamento: lê a lista da Arrecadação (todas as páginas) ────────
+// POST /coletar-formas-pagamento {inicio, fim} → grava ~/.mag-formas-pagamento.json
+// GET  /formas-pagamento-status → progresso / resultado
+let formasJob = { rodando: false, pagina: 0, total: 0, linhas: 0, erro: null, fim: null };
+const FORMAS_ARQ = path.join(require("os").homedir(), ".mag-formas-pagamento.json");
+
+async function lerLinhasArrecadacao(page) {
+  const texto = await page.evaluate(() => {
+    const acc = [];
+    const coletar = r => { acc.push(r.innerText || ""); r.querySelectorAll("*").forEach(el => { if (el.shadowRoot) coletar(el.shadowRoot); }); };
+    coletar(document.body);
+    return acc.join("\n");
+  }).catch(() => "");
+  const linhas = [];
+  const re = /(\d{2}\/\d{2}\/\d{4})\t(\d{2}\/\d{2}\/\d{4})\t([^\t\n]+)\t([\d.\-\/]{11,20})\t([^\t\n]+)\t\s*R\$\s*([\d.,]+)\s*\t\s*([^\t\n]+)/g;
+  let m;
+  while ((m = re.exec(texto))) linhas.push({ competencia: m[1], vencimento: m[2], nome: m[3].trim(), cpf: m[4].replace(/\D/g, ""), forma: m[5].trim(), valor: m[6], status: m[7].trim() });
+  const t = texto.match(/Mostrando\s+(\d+)\s+a\s+(\d+)\s+de\s+(\d+)/);
+  return { linhas, de: t ? +t[1] : 0, ate: t ? +t[2] : 0, total: t ? +t[3] : 0 };
+}
+
+async function clicarProximaPagina(page, proxNum) {
+  return page.evaluate((proxNum) => {
+    const todos = [];
+    const varrer = r => { r.querySelectorAll("*").forEach(el => { todos.push(el); if (el.shadowRoot) varrer(el.shadowRoot); }); };
+    varrer(document);
+    const cand = todos.find(el => /ant-pagination-next|pagination-next/.test(el.className || "") || /pr[oó]xima|next/i.test(el.getAttribute?.("title") || el.getAttribute?.("aria-label") || ""));
+    if (!cand) {
+      // Plano B: clica no número da próxima página
+      const num = todos.find(el => (el.children.length === 0 || el.tagName === "LI" || el.tagName === "BUTTON" || el.tagName === "A") && (el.innerText || "").trim() === String(proxNum) && el.offsetParent !== null);
+      if (!num) return "sem_botao";
+      num.click();
+      return "ok";
+    }
+    if (cand.getAttribute("aria-disabled") === "true" || /disabled/.test(cand.className || "")) return "fim";
+    (cand.querySelector("button") || cand).click();
+    return "ok";
+  }, proxNum).catch(e => "erro:" + e.message);
+}
+
+app.post("/coletar-formas-pagamento", async (req, res) => {
+  const { inicio, fim } = req.body || {};
+  if (loginStatus !== "logado") return res.status(400).json({ erro: "sem_sessao" });
+  if (jobEmExecucao) return res.status(409).json({ erro: "job_em_execucao" });
+  jobEmExecucao = true;
+  formasJob = { rodando: true, pagina: 0, total: 0, linhas: 0, erro: null, fim: null, inicio, ate: fim };
+  res.json({ ok: true });
+  const page = mainPage;
+  const mapa = {};
+  try {
+    const ok = await navegarEEsperar(page, `${MAG_BASE}/s/arrecadacoes?inicio=${inicio}&fim=${fim}&tab=competencias`);
+    if (!ok) throw new Error("sessao_expirada");
+    await page.waitForTimeout(8000);
+    try {
+      await page.getByText("10 / página", { exact: true }).first().click({ timeout: 10000 });
+      await page.waitForTimeout(1500);
+      await page.getByText("30 / página", { exact: true }).last().click({ timeout: 10000 });
+      await page.waitForTimeout(5000);
+    } catch (e) { console.log("[FORMAS] página de 30 não aplicada:", e.message); }
+    let ultimoDe = -1, repet = 0;
+    for (let n = 1; n <= 2000; n++) {
+      const r = await lerLinhasArrecadacao(page);
+      formasJob.pagina = n; formasJob.total = r.total;
+      for (const l of r.linhas) mapa[l.cpf + "|" + l.competencia] = l;
+      formasJob.linhas = Object.keys(mapa).length;
+      if (n % 10 === 0) fs.writeFileSync(FORMAS_ARQ, JSON.stringify(Object.values(mapa)));
+      if (r.ate >= r.total && r.total > 0) break;
+      if (r.de === ultimoDe) { if (++repet >= 5) throw new Error("paginação travou em " + r.de); } else repet = 0;
+      ultimoDe = r.de;
+      const c = await clicarProximaPagina(page, n + 1);
+      if (c !== "ok") { if (c === "fim") break; throw new Error("próxima página: " + c); }
+      await page.waitForTimeout(3500);
+    }
+  } catch (e) { formasJob.erro = e.message; console.log("[FORMAS] erro:", e.message); }
+  fs.writeFileSync(FORMAS_ARQ, JSON.stringify(Object.values(mapa)));
+  formasJob.rodando = false; formasJob.fim = new Date().toISOString();
+  jobEmExecucao = false;
+  console.log(`[FORMAS] concluído: ${formasJob.linhas} faturas`);
+});
+
+app.get("/formas-pagamento-status", (req, res) => res.json(formasJob));
+
 app.listen(PORT, () => {
   console.log("");
   console.log("╔════════════════════════════════════════════════════════╗");
