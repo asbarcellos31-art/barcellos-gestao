@@ -388,6 +388,7 @@ export const appRouter = router({
         vendedor: z.string().optional(),
         origemId: z.number().optional(),
         semOrigem: z.boolean().optional(),
+        formaPagamento: z.string().optional(),
         idadeMin: z.number().optional(),
         idadeMax: z.number().optional(),
         valorMin: z.number().optional(),
@@ -421,6 +422,7 @@ export const appRouter = router({
         valorTotalComissao: z.string().optional().nullable(),
         valorComissao: z.string().optional().nullable(),
         origemId: z.number().optional().nullable(),
+        formaPagamento: z.string().optional().nullable(),
       }))
       .mutation(({ input }) => criarCliente(input as any)),
     atualizar: publicProcedure

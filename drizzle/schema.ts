@@ -204,6 +204,7 @@ export const clientes = mysqlTable("clientes", {
   observacao: text("observacao"),
   sexo: mysqlEnum("sexo", ["M", "F", "OUTRO"]),
   origemId: int("origemId"),  // FK para origens_cliente.id
+  formaPagamento: varchar("formaPagamento", { length: 50 }), // BOLETO / DÉBITO EM CONTA / CARTÃO DE CRÉDITO / DESCONTO EM FOLHA / PIX
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

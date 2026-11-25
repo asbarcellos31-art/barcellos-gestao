@@ -57,13 +57,16 @@ type ClienteForm = {
   valorTotalComissao: string;
   valorComissao: string;
   origemId: number | null;
+  formaPagamento: string;
 };
+const FORMAS_PAGAMENTO = ["BOLETO", "DÉBITO EM CONTA", "CARTÃO DE CRÉDITO", "DESCONTO EM FOLHA", "PIX"];
 const formVazio: ClienteForm = {
   nome: "", cpf: "", vendedor: "", status: "Ativo",
   produtos: "", telefone: "", celular: "", email: "", dataNascimento: "",
   endereco: "", bairro: "", cidade: "", cep: "",
   observacao: "", taxaComissao: "", valorTotalComissao: "", valorComissao: "",
   origemId: null,
+  formaPagamento: "",
 };
 
 const PAGE_SIZE = 50;
@@ -147,6 +150,7 @@ export default function Clientes() {
   // Filtros avançados
   const [filtrosAvancadosAbertos, setFiltrosAvancadosAbertos] = useState(false);
   const [origemFiltro, setOrigemFiltro] = useState<number | "sem_origem" | null>(null);
+  const [formaFiltro, setFormaFiltro] = useState<string>("todos");
   const [idadeMinFiltro, setIdadeMinFiltro] = useState("");
   const [idadeMaxFiltro, setIdadeMaxFiltro] = useState("");
   const [valorMinFiltro, setValorMinFiltro] = useState("");
@@ -321,6 +325,7 @@ export default function Clientes() {
     vendedor: vendedorFiltro !== "todos" ? vendedorFiltro : undefined,
     origemId: origemFiltro && origemFiltro !== "sem_origem" ? origemFiltro : undefined,
     semOrigem: origemFiltro === "sem_origem" ? true : undefined,
+    formaPagamento: formaFiltro !== "todos" ? formaFiltro : undefined,
     idadeMin: idadeMinFiltro ? Number(idadeMinFiltro) : undefined,
     idadeMax: idadeMaxFiltro ? Number(idadeMaxFiltro) : undefined,
     valorMin: valorMinFiltro ? Number(valorMinFiltro) : undefined,
@@ -481,6 +486,7 @@ export default function Clientes() {
       valorTotalComissao: c.valorTotalComissao ? String(c.valorTotalComissao) : "",
       valorComissao: c.valorComissao ? String(c.valorComissao) : "",
       origemId: (c as any).origemId || null,
+      formaPagamento: (c as any).formaPagamento || "",
     });
     setModalAberto(true);
   };
@@ -530,6 +536,7 @@ export default function Clientes() {
     setVendedorFiltro("todos");
     setProdutosFiltro([]);
     setOrigemFiltro(null);
+    setFormaFiltro("todos");
     setIdadeMinFiltro("");
     setIdadeMaxFiltro("");
     setValorMinFiltro("");
@@ -539,7 +546,7 @@ export default function Clientes() {
     setPagina(0);
   };
 
-  const filtroAtivo = !!(busca || statusFiltro !== "todos" || vendedorFiltro !== "todos" || produtosFiltro.length > 0 || origemFiltro !== null || idadeMinFiltro || idadeMaxFiltro || valorMinFiltro || valorMaxFiltro || dataNascInicioFiltro || dataNascFimFiltro);
+  const filtroAtivo = !!(busca || statusFiltro !== "todos" || vendedorFiltro !== "todos" || produtosFiltro.length > 0 || origemFiltro !== null || formaFiltro !== "todos" || idadeMinFiltro || idadeMaxFiltro || valorMinFiltro || valorMaxFiltro || dataNascInicioFiltro || dataNascFimFiltro);
 
   const toggleProdutoFiltro = (prodId: number) => {
     setProdutosFiltro(prev =>
@@ -601,6 +608,7 @@ export default function Clientes() {
         vendedor: vendedorFiltro !== "todos" ? vendedorFiltro : undefined,
         origemId: origemFiltro && origemFiltro !== "sem_origem" ? origemFiltro : undefined,
         semOrigem: origemFiltro === "sem_origem" ? true : undefined,
+        formaPagamento: formaFiltro !== "todos" ? formaFiltro : undefined,
         idadeMin: idadeMinFiltro ? Number(idadeMinFiltro) : undefined,
         idadeMax: idadeMaxFiltro ? Number(idadeMaxFiltro) : undefined,
         valorMin: valorMinFiltro ? Number(valorMinFiltro) : undefined,
@@ -643,6 +651,7 @@ export default function Clientes() {
       "Endereço": c.endereco || "",
       "Bairro": c.bairro || "",
       "Cidade": c.cidade || "",
+      "Forma de Pagamento": (c as any).formaPagamento || "",
     }));
     import('xlsx').then(({ default: XLSXLib }) => {
       const ws = XLSXLib.utils.json_to_sheet(rows);
@@ -1583,6 +1592,17 @@ export default function Clientes() {
               </SelectContent>
             </Select>
 
+            <Select value={formaFiltro} onValueChange={(v) => { setFormaFiltro(v); setPagina(0); }}>
+              <SelectTrigger className="w-[190px]">
+                <SelectValue placeholder="Forma de pagamento" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todas as formas de pag.</SelectItem>
+                {FORMAS_PAGAMENTO.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                <SelectItem value="SEM INFORMAÇÃO">Sem informação</SelectItem>
+              </SelectContent>
+            </Select>
+
             {/* Filtro por produto — multi-seleção */}
             <div className="relative" ref={filtroProdutoRef}>
               <button
@@ -2037,6 +2057,17 @@ export default function Clientes() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-1">
+                <Label>Forma de pagamento</Label>
+                <Select value={form.formaPagamento || "nenhuma"} onValueChange={(v) => setForm({ ...form, formaPagamento: v === "nenhuma" ? "" : v })}>
+                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="nenhuma">Não informada</SelectItem>
+                    {FORMAS_PAGAMENTO.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1" />
               <div className="space-y-1">
                 <Label>Telefone</Label>
                 <Input value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} placeholder="(00) 0000-0000" />

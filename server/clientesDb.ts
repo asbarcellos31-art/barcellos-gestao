@@ -16,10 +16,12 @@ export async function listarClientes(opts?: {
   origemId?: number; semOrigem?: boolean; idadeMin?: number; idadeMax?: number;
   valorMin?: number; valorMax?: number; produto?: string;
   dataNascimentoInicio?: string; dataNascimentoFim?: string;
+  formaPagamento?: string;
   limit?: number; offset?: number;
 }) {
   const db = await getDb();
   if (!db) return { clientes: [], total: 0, ativos: 0, inativos: 0, vendedores: [] };
+  await garantirColunaFormaPagamento();
 
   const conditions = [];
   if (opts?.status && opts.status !== "todos") {
@@ -40,6 +42,11 @@ export async function listarClientes(opts?: {
     conditions.push(isNull(clientes.origemId));
   } else if (opts?.origemId) {
     conditions.push(eq(clientes.origemId, opts.origemId));
+  }
+  if (opts?.formaPagamento === "SEM INFORMAÇÃO") {
+    conditions.push(sql`(${clientes.formaPagamento} IS NULL OR ${clientes.formaPagamento} = '')`);
+  } else if (opts?.formaPagamento) {
+    conditions.push(eq(clientes.formaPagamento, opts.formaPagamento));
   }
   if (opts?.valorMin !== undefined) {
     conditions.push(sql`COALESCE(${clientes.valorTotalComissao}, 0) >= ${opts.valorMin}`);
