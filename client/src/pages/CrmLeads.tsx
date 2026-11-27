@@ -104,6 +104,8 @@ export default function CrmLeads() {
   const [cidadesFiltro, setCidadesFiltro] = useState<string[]>([]);
   const [ufFiltro, setUfFiltro] = useState("todos");
   const [leadsSelecionados, setLeadsSelecionados] = useState<number[]>([]);
+  // Seleção da aba Mensal (separada da Base de Leads)
+  const [selMensal, setSelMensal] = useState<number[]>([]);
   const [pdfFromTable, setPdfFromTable] = useState(false);
 
   // PDF lista vendedor
@@ -286,6 +288,7 @@ export default function CrmLeads() {
       utils.crmLeads.listarUFs.invalidate();
       toast.success(`${res.deletados} lead(s) excluído(s)!`);
       setLeadsSelecionados([]);
+      setSelMensal([]);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -305,9 +308,19 @@ export default function CrmLeads() {
     onError: (e) => toast.error(e.message),
   });
 
+  // Exclui só os leads que aparecem na lista do mês (respeita o filtro de vendedor/status/busca)
   const handleExcluirTodos = () => {
-    if (!confirm(`Deseja excluir TODOS os leads de ${MESES_FULL[mesSelecionado - 1]}/${anoSelecionado}? Esta ação não pode ser desfeita.`)) return;
-    excluirTodosMut.mutate({ mes: mesSelecionado, ano: anoSelecionado });
+    const ids = leadsMensal.map((l: any) => l.id);
+    if (!ids.length) return;
+    const quem = vendedorMensal !== "todos" ? ` de ${vendedorMensal}` : "";
+    if (!confirm(`Excluir os ${ids.length} lead(s)${quem} listados em ${MESES_FULL[mesSelecionado - 1]}/${anoSelecionado}? Esta ação não pode ser desfeita.`)) return;
+    excluirLoteMut.mutate({ ids });
+  };
+
+  const excluirSelecionadosMensal = () => {
+    if (!selMensal.length) return;
+    if (!confirm(`Excluir ${selMensal.length} lead(s) selecionado(s)? Esta ação não pode ser desfeita.`)) return;
+    excluirLoteMut.mutate({ ids: selMensal });
   };
 
   const abrirNovo = () => { setForm(FORM_VAZIO); setEditandoId(null); setModal(true); };
@@ -625,6 +638,8 @@ export default function CrmLeads() {
 
   const leads = data?.leads || [];
   const leadsMensal = dadosMensal?.leads || [];
+  // Troca de mês/vendedor limpa a seleção da aba Mensal
+  useEffect(() => { setSelMensal([]); }, [mesSelecionado, anoSelecionado, vendedorMensal]);
   const total = metricas?.total || 0;
   const totalMensal = metricasMensal?.total || 0;
 
@@ -845,16 +860,29 @@ export default function CrmLeads() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">{leadsMensal.length} lead{leadsMensal.length !== 1 ? "s" : ""} em {MESES_FULL[mesSelecionado - 1]}</CardTitle>
                 {leadsMensal.length > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50 hover:border-red-400 text-xs"
-                    onClick={handleExcluirTodos}
-                    disabled={excluirTodosMut.isPending}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {excluirTodosMut.isPending ? "Excluindo..." : `Excluir todos (${leadsMensal.length})`}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {selMensal.length > 0 && (
+                      <Button
+                        size="sm"
+                        className="gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs"
+                        onClick={excluirSelecionadosMensal}
+                        disabled={excluirLoteMut.isPending}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {excluirLoteMut.isPending ? "Excluindo..." : `Excluir selecionados (${selMensal.length})`}
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50 hover:border-red-400 text-xs"
+                      onClick={handleExcluirTodos}
+                      disabled={excluirLoteMut.isPending}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {`Excluir todos da lista (${leadsMensal.length})`}
+                    </Button>
+                  </div>
                 )}
               </div>
             </CardHeader>
@@ -874,6 +902,13 @@ export default function CrmLeads() {
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b">
                       <tr>
+                        <th className="p-3 w-10">
+                          <Checkbox
+                            checked={leadsMensal.length > 0 && leadsMensal.every((l: any) => selMensal.includes(l.id))}
+                            onCheckedChange={(v) => setSelMensal(v ? leadsMensal.map((l: any) => l.id) : [])}
+                            aria-label="Selecionar todos"
+                          />
+                        </th>
                         <th className="p-3 text-left font-medium text-muted-foreground">Nome</th>
                         <th className="p-3 text-left font-medium text-muted-foreground">Telefone</th>
                         <th className="p-3 text-left font-medium text-muted-foreground">Data Entrega</th>
@@ -886,7 +921,14 @@ export default function CrmLeads() {
                       {leadsMensal.map((lead: any) => {
                         const st = STATUS_LEAD[lead.status] || STATUS_LEAD["AGUARDANDO"];
                         return (
-                          <tr key={lead.id} className="border-b hover:bg-muted/30 transition-colors">
+                          <tr key={lead.id} className={`border-b hover:bg-muted/30 transition-colors ${selMensal.includes(lead.id) ? "bg-red-50/60" : ""}`}>
+                            <td className="p-3">
+                              <Checkbox
+                                checked={selMensal.includes(lead.id)}
+                                onCheckedChange={(v) => setSelMensal(s => v ? [...s, lead.id] : s.filter(x => x !== lead.id))}
+                                aria-label={`Selecionar ${lead.nome}`}
+                              />
+                            </td>
                             <td className="p-3 font-medium">
                               <div className="flex items-center gap-1.5">
                                 <span>{lead.nome}</span>
@@ -916,6 +958,14 @@ export default function CrmLeads() {
                                     <UserPlus className="h-3.5 w-3.5" />
                                   </Button>
                                 )}
+                                <Button
+                                  variant="ghost" size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-red-600 hover:bg-red-50"
+                                  title="Excluir lead"
+                                  onClick={() => { if (confirm(`Remover lead "${lead.nome}"?`)) excluirMut.mutate({ id: lead.id }); }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
                               </div>
                             </td>
                           </tr>
