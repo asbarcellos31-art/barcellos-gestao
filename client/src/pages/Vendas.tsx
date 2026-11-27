@@ -582,9 +582,8 @@ export default function Vendas() {
       valorComissao: form.valorComissao ? parseFloat(form.valorComissao.replace(",", ".")) : null,
     };
     if (editandoId) {
-      // CORRECAO: Remover mes e ano do payload para atualizar (sao chaves imutaveis)
-      const { mes, ano, ...dataAtualizar } = payload;
-      atualizarMutation.mutate({ id: editandoId, data: dataAtualizar });
+      // Mês e ano também são salvos: permite mover a venda de mês na edição
+      atualizarMutation.mutate({ id: editandoId, data: payload });
     } else {
       criarMutation.mutate(payload as any);
     }
