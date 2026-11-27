@@ -113,7 +113,8 @@ export default function LancamentosMes() {
 
   // Categorias disponíveis nas contas do mês
   const categoriasDisponiveis = Array.from(new Set(contas.map(c => c.categoria))).sort();
-  const formasPagamentoDisponiveis = Array.from(new Set(contas.map(c => (c as any).formaPagamento).filter(Boolean))).sort();
+  // Contas fixas sempre aparecem no filtro, mesmo sem lançamento no mês
+  const formasPagamentoDisponiveis = Array.from(new Set(["ITAU", "ITAU NAY", "NUBANK ANDERSON", ...contas.map(c => (c as any).formaPagamento).filter(Boolean)])).sort();
 
   const contasFiltradas = contas.filter(c => {
     const tipo = (c as any).tipo ?? "DESPESA";
