@@ -280,17 +280,14 @@ export default function RelatorioFinanceiro() {
       .sort((a, b) => b.valor - a.valor);
   }, [lancMes]);
 
-  // Entradas auto-geradas pela confirmação do extrato têm este padrão no descricao
-  const isAutoExtrato = (descricao: string | null) => !!(descricao?.includes("lançamentos do extrato"));
   const isDistribuicao = (cat: string) => cat === "DISTRIBUICAO" || cat === "Distribuição";
 
-  // ── Contas por categoria (mês) — exclui RECEITA e entradas auto-geradas do extrato ──
+  // ── Contas por categoria (mês) — exclui RECEITA; inclui as despesas geradas pelo extrato, igual ao Contas a Pagar ──
   const contasPorCat = useMemo(() => {
     if (!contasMes) return [];
     const map: Record<string, { pago: number; pendente: number }> = {};
     for (const c of contasMes) {
       if ((c as any).tipo === "RECEITA") continue;
-      if (isAutoExtrato(c.descricao)) continue;
       const key = isDistribuicao(c.categoria)
         ? ((c as any).vinculo ?? c.descricao ?? "DISTRIBUICAO")
         : c.categoria;
@@ -302,9 +299,9 @@ export default function RelatorioFinanceiro() {
     return Object.entries(map).map(([cat, vals]) => ({ cat, ...vals })).sort((a, b) => (b.pago + b.pendente) - (a.pago + a.pendente));
   }, [contasMes]);
 
-  const totalPago = contasMes?.filter((c: any) => c.status === "PAGO" && (c as any).tipo !== "RECEITA" && !isAutoExtrato(c.descricao)).reduce((s: number, c: any) => s + parseFloat(c.valorPago ?? c.valor ?? "0"), 0) ?? 0;
-  const totalPendente = contasMes?.filter((c: any) => c.status !== "PAGO" && (c as any).tipo !== "RECEITA" && !isAutoExtrato(c.descricao)).reduce((s: number, c: any) => s + parseFloat(c.valor ?? "0"), 0) ?? 0;
-  const totalDistribuicao = contasMes?.filter((c: any) => isDistribuicao(c.categoria) && !isAutoExtrato(c.descricao)).reduce((s: number, c: any) => s + parseFloat(c.valorPago ?? c.valor ?? "0"), 0) ?? 0;
+  const totalPago = contasMes?.filter((c: any) => c.status === "PAGO" && (c as any).tipo !== "RECEITA").reduce((s: number, c: any) => s + parseFloat(c.valorPago ?? c.valor ?? "0"), 0) ?? 0;
+  const totalPendente = contasMes?.filter((c: any) => c.status !== "PAGO" && (c as any).tipo !== "RECEITA").reduce((s: number, c: any) => s + parseFloat(c.valor ?? "0"), 0) ?? 0;
+  const totalDistribuicao = contasMes?.filter((c: any) => isDistribuicao(c.categoria)).reduce((s: number, c: any) => s + parseFloat(c.valorPago ?? c.valor ?? "0"), 0) ?? 0;
   const despesaBarcellos = totalPago - totalDistribuicao;
   const lucroMes = receitaMes - despesaBarcellos;
   const margemMes = receitaMes > 0 ? (lucroMes / receitaMes) * 100 : 0;
