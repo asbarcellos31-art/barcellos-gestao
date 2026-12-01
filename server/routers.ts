@@ -9,6 +9,8 @@ import {
   criarTarefa,
   atualizarTarefa,
   concluirTarefa,
+  reabrirTarefa,
+  salvarTempoOcorrencia,
   excluirTarefa,
   excluirOcorrenciaTarefa,
   duplicarTarefa,
@@ -1060,6 +1062,14 @@ export const appRouter = router({
     concluir: publicProcedure
       .input(z.object({ id: z.number(), appUserId: z.number(), tempoExecucaoSeg: z.number().optional(), dataOcorrencia: z.string().optional() }))
       .mutation(({ input }) => concluirTarefa(input.id, input.appUserId, input.tempoExecucaoSeg, input.dataOcorrencia)),
+
+    reabrir: publicProcedure
+      .input(z.object({ id: z.number(), appUserId: z.number(), dataOcorrencia: z.string().optional() }))
+      .mutation(({ input }) => reabrirTarefa(input.id, input.appUserId, input.dataOcorrencia)),
+
+    salvarTempoOcorrencia: publicProcedure
+      .input(z.object({ id: z.number(), appUserId: z.number(), data: z.string(), tempoExecucaoSeg: z.number().int().min(0) }))
+      .mutation(({ input }) => salvarTempoOcorrencia(input.id, input.appUserId, input.data, input.tempoExecucaoSeg)),
 
     excluir: publicProcedure
       .input(z.object({ id: z.number(), appUserId: z.number() }))

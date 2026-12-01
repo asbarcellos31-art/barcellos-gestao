@@ -393,6 +393,14 @@ export default function GestaoTempo() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const notificacaoMetaRef = useRef<Set<number>>(new Set());
 
+  // Dia da ocorrência (tarefa recorrente) a que o timer pertence; sem registro, retorna null
+  function dataDoTimer(id: number): string | null {
+    try {
+      const d = JSON.parse(localStorage.getItem('timer-ocorrencia') ?? 'null');
+      return d?.id === id ? (d.data ?? null) : null;
+    } catch { return null; }
+  }
+
   // Calcula segundos reais AGORA a partir da ref (nunca do estado React)
   function calcularSegundosReais(): number {
     const d = timerDataRef.current;
@@ -500,7 +508,12 @@ export default function GestaoTempo() {
   // Se foi concluída em outro computador, limpa o cronômetro automaticamente.
   useEffect(() => {
     if (!timerAtivo) return;
-    const tarefaNoBanco = [...tarefasDia, ...tarefasSemana, ...backlog].find(t => t.id === timerAtivo.id);
+    // Recorrente: só vale a ocorrência do dia do timer (a de ontem concluída não pode apagar a de hoje)
+    const diaTimer = dataDoTimer(timerAtivo.id) ?? formatDate(new Date());
+    const tarefaNoBanco = [...tarefasDia, ...tarefasSemana, ...backlog].find(t => {
+      const dataOc = (t as any)._dataOcorrencia as string | null | undefined;
+      return t.id === timerAtivo.id && (!dataOc || dataOc === diaTimer);
+    });
     if (tarefaNoBanco && (tarefaNoBanco.status === "CONCLUIDA" || tarefaNoBanco.status === "CANCELADA")) {
       // A tarefa já foi finalizada em outro lugar — matar o timer fantasma
       localStorage.removeItem('timer-ativo');
@@ -596,6 +609,13 @@ export default function GestaoTempo() {
   });
   const concluirMut = trpc.gestaoTempo.concluir.useMutation({
     onSuccess: () => { utils.gestaoTempo.listarDia.invalidate(); utils.gestaoTempo.listarSemana.invalidate(); utils.gestaoTempo.score.invalidate(); toast.success("✅ Tarefa concluída!"); },
+  });
+  const reabrirMut = trpc.gestaoTempo.reabrir.useMutation({
+    onSuccess: () => { utils.gestaoTempo.listarDia.invalidate(); utils.gestaoTempo.listarSemana.invalidate(); utils.gestaoTempo.listarBacklog.invalidate(); utils.gestaoTempo.score.invalidate(); toast.success("Tarefa reaberta. O tempo foi mantido."); },
+    onError: (err) => toast.error('Erro ao reabrir: ' + err.message),
+  });
+  const salvarTempoOcorrenciaMut = trpc.gestaoTempo.salvarTempoOcorrencia.useMutation({
+    onSuccess: () => { utils.gestaoTempo.listarDia.invalidate(); utils.gestaoTempo.listarSemana.invalidate(); },
   });
   const excluirMut = trpc.gestaoTempo.excluir.useMutation({
     onSuccess: () => { utils.gestaoTempo.listarDia.invalidate(); utils.gestaoTempo.listarSemana.invalidate(); utils.gestaoTempo.listarBacklog.invalidate(); toast.success("Tarefa excluída."); },
@@ -788,18 +808,26 @@ export default function GestaoTempo() {
     } else {
       // ─ NOVO TIMER: salvar o anterior e iniciar novo
       if (timerAtivo) {
-        atualizarMut.mutate({ id: timerAtivo.id, appUserId, status: 'PENDENTE', tempoExecucaoSeg: calcularSegundosReais() });
+        const segAnterior = calcularSegundosReais();
+        const diaAnterior = dataDoTimer(timerAtivo.id);
+        atualizarMut.mutate({ id: timerAtivo.id, appUserId, status: 'PENDENTE', tempoExecucaoSeg: segAnterior });
+        if (diaAnterior) salvarTempoOcorrenciaMut.mutate({ id: timerAtivo.id, appUserId, data: diaAnterior, tempoExecucaoSeg: segAnterior });
       }
       if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
       const tarefaAtual = tarefasDia.find(t => t.id === id);
       const duracaoMin = tarefaAtual?.duracaoMin ?? null;
       notificacaoMetaRef.current.delete(id);
       const startedAt = Date.now();
-      timerDataRef.current = { id, startedAt, segundosAcumulados: 0, pausado: false, duracaoMin };
+      // Continua do tempo já salvo (tarefa reaberta). Recorrente usa só o tempo da ocorrência do dia.
+      const segundosAcumulados = (tarefaAtual as any)?.recorrente
+        ? ((tarefaAtual as any)?._tempoSalvoSeg ?? 0)
+        : (tarefaAtual?.tempoExecucaoSeg ?? 0);
+      localStorage.setItem('timer-ocorrencia', JSON.stringify({ id, data: (tarefaAtual as any)?._dataOcorrencia ?? null }));
+      timerDataRef.current = { id, startedAt, segundosAcumulados, pausado: false, duracaoMin };
       localStorage.setItem('timer-ativo', JSON.stringify(timerDataRef.current));
-      salvarTimerMut.mutate({ appUserId, tarefaId: id, startedAt: new Date(startedAt).toISOString(), segundosAcumulados: 0, duracaoMin });
+      salvarTimerMut.mutate({ appUserId, tarefaId: id, startedAt: new Date(startedAt).toISOString(), segundosAcumulados, duracaoMin });
       iniciarInterval(duracaoMin);
-      setTimerAtivo({ id, segundos: 0, pausado: false, duracaoMin });
+      setTimerAtivo({ id, segundos: segundosAcumulados, pausado: false, duracaoMin });
       if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
       atualizarMut.mutate({ id, appUserId, status: 'EM_EXECUCAO' });
     }
@@ -873,12 +901,8 @@ export default function GestaoTempo() {
       { onSuccess: () => { toast.success("Tempo atualizado!"); setEditTempoTarefa(null); } }
     );
   }
-  function reabrirTarefa(id: number) {
-    console.log('[REABRIR] id:', id, 'appUserId:', appUserId);
-    atualizarMut.mutate({ id, appUserId, status: "PENDENTE" }, {
-      onSuccess: () => { console.log('[REABRIR] sucesso'); toast.success("Tarefa reaberta."); },
-      onError: (err) => { console.error('[REABRIR] erro:', err); toast.error('Erro ao reabrir: ' + err.message); }
-    });
+  function reabrirTarefa(id: number, dataOcorrencia?: string | null) {
+    reabrirMut.mutate({ id, appUserId, dataOcorrencia: dataOcorrencia ?? undefined });
   }
 
   // Métricas do dia
@@ -1244,7 +1268,7 @@ export default function GestaoTempo() {
                                       ((tarefa as any).dataAgendada && String((tarefa as any).dataAgendada).substring(0,10) !== dataSelecionada ? dataSelecionada : undefined);
                                     concluirComTimer(tarefa.id, dataOc);
                                   }}
-                                 onReabrir={() => reabrirTarefa(tarefa.id)}
+                                 onReabrir={() => reabrirTarefa(tarefa.id, (tarefa as any)._dataOcorrencia)}
                                   onEditarTempo={() => abrirEdicaoTempo(tarefa as any)}
                                   timerAtivo={timerAtivo}
                                   onTimer={() => handleTimer(tarefa.id)}
@@ -1269,7 +1293,7 @@ export default function GestaoTempo() {
                                           ((tarefa as any).dataAgendada && String((tarefa as any).dataAgendada).substring(0,10) !== dataSelecionada ? dataSelecionada : undefined);
                                         concluirComTimer(tarefa.id, dataOc);
                                       }}
-                                      onReabrir={() => reabrirTarefa(tarefa.id)}
+                                      onReabrir={() => reabrirTarefa(tarefa.id, (tarefa as any)._dataOcorrencia)}
                                       onEditarTempo={() => abrirEdicaoTempo(tarefa as any)}
                                       timerAtivo={timerAtivo}
                                       onTimer={() => handleTimer(tarefa.id)}

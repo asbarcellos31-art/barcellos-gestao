@@ -162,6 +162,8 @@ export async function listarTarefasPorData(appUserId: number, data: string) {
       status: statusFinal as "PENDENTE" | "EM_EXECUCAO" | "CONCLUIDA" | "CANCELADA" | "ATRASADA",
       tempoExecucaoSeg: t.recorrente && ocorrencia ? ocorrencia.tempoExecucaoSeg : (t.tempoExecucaoSeg ?? 0),
       _dataOcorrencia: t.recorrente ? data : null,
+      // Tempo de onde o timer continua (ocorrência reaberta deste dia)
+      _tempoSalvoSeg: t.recorrente ? (ocorrencia?.status === "PENDENTE" ? ocorrencia.tempoExecucaoSeg : 0) : (t.tempoExecucaoSeg ?? 0),
     };
   });
 
@@ -393,9 +395,17 @@ export async function concluirTarefa(id: number, appUserId: number, tempoExecuca
   if (!tarefa) throw new Error("Tarefa não encontrada");
 
   // CORREÇÃO: Se nenhum tempo foi fornecido, usar duracaoMin como tempo exercido (convertido para segundos)
+  // Antes disso, preserva o tempo já salvo (ex.: tarefa reaberta e concluída sem ligar o timer)
+  let tempoSalvo = 0;
+  if (tarefa.recorrente && dataOcorrencia) {
+    const ocs = await buscarOcorrencias(appUserId, [id], [dataOcorrencia]);
+    tempoSalvo = ocs.get(`${id}__${dataOcorrencia}`)?.tempoExecucaoSeg ?? 0;
+  } else if (!tarefa.recorrente) {
+    tempoSalvo = tarefa.tempoExecucaoSeg ?? 0;
+  }
   const tempoExecucaoFinal = tempoExecucaoSeg !== undefined && tempoExecucaoSeg > 0 
     ? tempoExecucaoSeg 
-    : (tarefa.duracaoMin ?? 0) * 60; // Converter minutos para segundos
+    : tempoSalvo > 0 ? tempoSalvo : (tarefa.duracaoMin ?? 0) * 60; // Converter minutos para segundos
 
   if (tarefa.recorrente && dataOcorrencia) {
     // Registra/atualiza a ocorrência para este dia específico
@@ -417,6 +427,31 @@ export async function concluirTarefa(id: number, appUserId: number, tempoExecuca
         : [tempoExecucaoFinal, id, appUserId]
     );
   }
+}
+
+// ─── REABRIR TAREFA ───────────────────────────────────────────────────────────
+// Recorrente: o status do dia fica em tarefa_ocorrencias. Nunca mexe no tempo já registrado.
+export async function reabrirTarefa(id: number, appUserId: number, dataOcorrencia?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("DB indisponível");
+  const [tarefa] = await db.select().from(tarefas).where(and(eq(tarefas.id, id), eq(tarefas.appUserId, appUserId)));
+  if (!tarefa) throw new Error("Tarefa não encontrada");
+  if (tarefa.recorrente && dataOcorrencia) {
+    await rawQuery(
+      `UPDATE tarefa_ocorrencias SET status = 'PENDENTE' WHERE tarefaId = ? AND appUserId = ? AND data = ? AND status = 'CONCLUIDA'`,
+      [id, appUserId, dataOcorrencia]
+    );
+  } else {
+    await rawQuery(`UPDATE tarefas SET status = 'PENDENTE' WHERE id = ? AND appUserId = ?`, [id, appUserId]);
+  }
+}
+
+// Ao trocar de timer, guarda o tempo parcial de uma ocorrência reaberta.
+export async function salvarTempoOcorrencia(id: number, appUserId: number, data: string, tempoExecucaoSeg: number) {
+  await rawQuery(
+    `UPDATE tarefa_ocorrencias SET tempoExecucaoSeg = ? WHERE tarefaId = ? AND appUserId = ? AND data = ? AND status = 'PENDENTE'`,
+    [tempoExecucaoSeg, id, appUserId, data]
+  );
 }
 
 // ─── EXCLUIR TAREFA ───────────────────────────────────────────────────────────
