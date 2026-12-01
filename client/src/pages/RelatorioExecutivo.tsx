@@ -703,14 +703,23 @@ export default function RelatorioExecutivo() {
                     Performance por Colaborador
                   </SectionTitle>
                   {m.corretores.length >= 2 && (
-                    <div className="bg-white rounded-xl px-4 py-2 shadow-sm border text-sm">
-                      <span className="text-gray-500">⚖️ Equilíbrio </span>
-                      <span className="font-bold text-[#2563eb]">
-                        {m.corretores.slice(0, 2).map((c: any) => c.nome?.split(" ")[0]).join(" & ")} ({m.corretores.slice(0, 2).map((c: any) => {
-                          const total = m.corretores.reduce((s: number, x: any) => s + x.propostas, 0);
-                          return total > 0 ? Math.round((c.propostas / total) * 100) : 0;
-                        }).join("% / ")}%)
-                      </span>
+                    <div className="bg-white rounded-xl px-4 py-2 shadow-sm border text-xs space-y-0.5">
+                      <div className="text-gray-500">⚖️ Equilíbrio <span className="font-bold text-[#2563eb]">{m.corretores.slice(0, 2).map((c: any) => c.nome?.split(" ")[0]).join(" & ")}</span></div>
+                      {[
+                        { label: "Propostas", valor: (x: any) => Number(x.propostas || 0) },
+                        { label: "Vendas", valor: (x: any) => Number(x.premio || x.receita || 0) },
+                        { label: "CPFs novos", valor: (x: any) => Number(x.cpfsNovos || 0) },
+                      ].map(({ label, valor }) => {
+                        const total = m.corretores.reduce((s: number, x: any) => s + valor(x), 0);
+                        return (
+                          <div key={label} className="flex justify-between gap-4">
+                            <span className="text-gray-500">{label}</span>
+                            <span className="font-bold text-[#2563eb]">
+                              {m.corretores.slice(0, 2).map((c: any) => `${total > 0 ? Math.round((valor(c) / total) * 100) : 0}%`).join(" / ")}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -719,49 +728,49 @@ export default function RelatorioExecutivo() {
                 <div className={`grid gap-4 mb-6 ${m.corretores.length === 1 ? "grid-cols-1 max-w-sm" : m.corretores.length === 2 ? "grid-cols-2" : "grid-cols-2 lg:grid-cols-3"}`}>
                   {m.corretores.map((c: any, i: number) => {
                     const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
-                    const totalPropostas = m.corretores.reduce((s: number, x: any) => s + x.propostas, 0);
-                    const pctParticipacao = totalPropostas > 0 ? Math.round((c.propostas / totalPropostas) * 100) : 0;
+                    const pct = (valor: (x: any) => number) => {
+                      const total = m.corretores.reduce((s: number, x: any) => s + valor(x), 0);
+                      return total > 0 ? Math.round((valor(c) / total) * 100) : 0;
+                    };
+                    const indicadores = [
+                      { label: `Propostas ${mesAbrev}/${String(ano).slice(2)}`, texto: String(c.propostas), pct: pct(x => Number(x.propostas || 0)) },
+                      { label: "Vendas", texto: fmt(c.premio || c.receita), pct: pct(x => Number(x.premio || x.receita || 0)) },
+                      { label: "CPFs Novos", texto: String(c.cpfsNovos ?? 0), pct: pct(x => Number(x.cpfsNovos || 0)) },
+                    ];
                     const inicial = (c.nome || "?")[0].toUpperCase();
                     return (
                       <div key={i} className="bg-white rounded-xl shadow-sm overflow-hidden">
                         <div className="h-1.5 w-full" style={{ background: color }} />
                         <div className="p-4">
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-lg"
-                                style={{ background: color }}>
-                                {inicial}
-                              </div>
-                              <div>
-                                <div className="font-black text-gray-900">{c.nome?.split(" ")[0] || c.nome}</div>
-                                <div className="text-xs text-gray-500">{c.nome}</div>
-                              </div>
+                          <div className="flex items-center gap-3 mb-4">
+                            <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-lg"
+                              style={{ background: color }}>
+                              {inicial}
                             </div>
-                            <div className="text-right">
-                              <div className="text-lg font-black" style={{ color }}>{pctParticipacao}%</div>
-                              <div className="text-xs text-gray-400">participação</div>
+                            <div>
+                              <div className="font-black text-gray-900">{c.nome?.split(" ")[0] || c.nome}</div>
+                              <div className="text-xs text-gray-500">{c.nome}</div>
                             </div>
                           </div>
-                          <div className="text-xs text-gray-400 mb-0.5">Valor de Venda</div>
-                          <div className="text-2xl font-black mb-3" style={{ color }}>{fmt(c.premio || c.receita)}</div>
-                          <div className="space-y-1.5 text-sm text-gray-600">
-                            <div className="flex justify-between">
-                              <span>Propostas {mesAbrev}/{String(ano).slice(2)}</span>
-                              <span className="font-bold">{c.propostas}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span>Comissão</span>
-                              <span className="font-bold">{fmt(c.receita)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span>CPFs Novos</span>
-                              <span className="font-bold">{c.cpfsNovos}</span>
-                            </div>
+                          <div className="space-y-3">
+                            {indicadores.map(ind => (
+                              <div key={ind.label}>
+                                <div className="flex items-end justify-between mb-1">
+                                  <div>
+                                    <div className="text-xs text-gray-400">{ind.label}</div>
+                                    <div className="text-lg font-black text-gray-800 leading-tight">{ind.texto}</div>
+                                  </div>
+                                  <div className="text-2xl font-black leading-tight" style={{ color }}>{ind.pct}%</div>
+                                </div>
+                                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                  <div className="h-full rounded-full transition-all" style={{ width: `${ind.pct}%`, background: color }} />
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                          <div className="mt-3">
-                            <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                              <div className="h-full rounded-full transition-all" style={{ width: `${pctParticipacao}%`, background: color }} />
-                            </div>
+                          <div className="flex justify-between text-sm text-gray-600 mt-3">
+                            <span>Comissão</span>
+                            <span className="font-bold">{fmt(c.receita)}</span>
                           </div>
                         </div>
                       </div>
