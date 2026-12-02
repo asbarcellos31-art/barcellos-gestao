@@ -11,7 +11,7 @@ import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, Cell, PieChart, Pie
 } from "recharts";
-import { Printer, TrendingUp, TrendingDown, DollarSign, Target, AlertTriangle, BarChart2, ExternalLink } from "lucide-react";
+import { Printer, Download, TrendingUp, TrendingDown, DollarSign, Target, AlertTriangle, BarChart2, ExternalLink } from "lucide-react";
 
 const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 const MESES_ABR = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
@@ -325,6 +325,60 @@ export default function RelatorioFinanceiro() {
     window.print();
   }
 
+  const [baixando, setBaixando] = useState(false);
+  async function handleBaixarPdf() {
+    const container = printRef.current;
+    if (!container) return;
+    setBaixando(true);
+    const ocultos: HTMLElement[] = [];
+    try {
+      const { toJpeg } = await import("html-to-image");
+      const { jsPDF } = await import("jspdf");
+      container.querySelectorAll<HTMLElement>(".print\\:hidden").forEach(el => { el.style.display = "none"; ocultos.push(el); });
+      await new Promise(r => setTimeout(r, 200));
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const margem = 8;
+      const largura = pageW - margem * 2;
+      let y = margem;
+      const blocos = Array.from(container.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.offsetHeight > 0);
+      for (const el of blocos) {
+        const url = await toJpeg(el, { quality: 0.92, backgroundColor: "#ffffff", pixelRatio: 2 });
+        const img = new Image();
+        await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = rej; img.src = url; });
+        if (!img.width || !img.height) continue;
+        const altura = (img.height / img.width) * largura;
+        if (altura <= pageH - margem * 2) {
+          if (y + altura > pageH - margem) { pdf.addPage(); y = margem; }
+          pdf.addImage(url, "JPEG", margem, y, largura, altura);
+          y += altura + 4;
+        } else {
+          // Bloco maior que uma página: fatia em várias páginas
+          const pxPorMm = img.width / largura;
+          const fatiaPx = Math.floor((pageH - margem * 2) * pxPorMm);
+          if (y > margem) { pdf.addPage(); y = margem; }
+          for (let topo = 0; topo < img.height; topo += fatiaPx) {
+            const h = Math.min(fatiaPx, img.height - topo);
+            const cv = document.createElement("canvas");
+            cv.width = img.width; cv.height = h;
+            cv.getContext("2d")!.drawImage(img, 0, topo, img.width, h, 0, 0, img.width, h);
+            if (topo > 0) pdf.addPage();
+            pdf.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", margem, margem, largura, h / pxPorMm);
+            y = margem + h / pxPorMm + 4;
+          }
+        }
+      }
+      pdf.save(`Relatorio Financeiro - ${MESES[mes - 1]} ${ano}.pdf`);
+    } catch (e) {
+      console.error(e);
+      alert("Não foi possível gerar o PDF.");
+    } finally {
+      ocultos.forEach(el => { el.style.display = ""; });
+      setBaixando(false);
+    }
+  }
+
   return (
     <AppLayout>
       <div ref={printRef} className="p-6 space-y-6 print:p-4 print:space-y-4">
@@ -350,6 +404,9 @@ export default function RelatorioFinanceiro() {
             </Select>
             <Button variant="outline" className="gap-2" onClick={handlePrint}>
               <Printer className="h-4 w-4" /> Imprimir
+            </Button>
+            <Button className="gap-2" onClick={handleBaixarPdf} disabled={baixando}>
+              <Download className="h-4 w-4" /> {baixando ? "Gerando..." : "Baixar PDF"}
             </Button>
           </div>
         </div>
