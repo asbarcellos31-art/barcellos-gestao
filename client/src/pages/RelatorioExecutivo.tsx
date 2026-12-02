@@ -1335,6 +1335,33 @@ export default function RelatorioExecutivo() {
                     </div>
                   </div>
 
+                  {/* Valor: vendas acumuladas − cancelados = saldo */}
+                  {esTotais.valorVendas !== undefined && (
+                    <div className="bg-white rounded-xl shadow-sm p-5 mb-6">
+                      <h3 className="font-bold text-gray-800 mb-3">Valor acumulado {ano}: vendas − cancelados</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                        <div className="rounded-lg p-4" style={{ background: '#ecfdf5' }}>
+                          <div className="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">Vendas no ano</div>
+                          <div className="text-2xl font-black text-green-700">{fmt(esTotais.valorVendas)}</div>
+                          <div className="text-xs text-gray-500 mt-1">Soma do prêmio das vendas de {ano}</div>
+                        </div>
+                        <div className="rounded-lg p-4" style={{ background: '#fef2f2' }}>
+                          <div className="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">(−) Cancelados no ano</div>
+                          <div className="text-2xl font-black text-red-600">{fmt(esTotais.valorSaidas)}</div>
+                          <div className="text-xs text-gray-500 mt-1">
+                            {esTotais.totalSaidas} saídas (desistência + inadimplência + óbito), valor mensal do cadastro ou da MAG
+                            {esTotais.saidasSemValor > 0 && ` · ${esTotais.saidasSemValor} sem valor`}
+                          </div>
+                        </div>
+                        <div className="rounded-lg p-4" style={{ background: esTotais.saldoValor >= 0 ? '#eff6ff' : '#fef2f2' }}>
+                          <div className="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-1">(=) Saldo</div>
+                          <div className={`text-2xl font-black ${esTotais.saldoValor >= 0 ? 'text-blue-700' : 'text-red-600'}`}>{fmt(esTotais.saldoValor)}</div>
+                          <div className="text-xs text-gray-500 mt-1">Vendas − cancelados</div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Tabela mensal */}
                   <div className="bg-white rounded-xl shadow-sm overflow-hidden">
                     <div className="px-5 py-3 border-b border-gray-100">

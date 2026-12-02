@@ -204,6 +204,24 @@ export async function entradaSaidaMensal(ano: number) {
     [ano]
   );
 
+  // Valores: vendas (valorPremio) e cancelados (contribuição do cadastro do cliente)
+  const D = (x: string) => `LPAD(REPLACE(REPLACE(REPLACE(${x},'.',''),'-',''),'/',''),11,'0')`;
+  // valorMensal (buscado na MAG) > contribuição do cadastro pelo CPF > pelo nome
+  const V = `COALESCE(k.valorMensal,
+      (SELECT MAX(l.contribuicao) FROM clientes l WHERE k.cpf IS NOT NULL AND k.cpf <> '' AND ${D("l.cpf")} = ${D("k.cpf")} AND l.contribuicao > 0),
+      (SELECT MAX(l.contribuicao) FROM clientes l WHERE UPPER(TRIM(l.nome)) = UPPER(TRIM(k.nome)) AND l.contribuicao > 0))`;
+  const valSaidas = await query<any>(
+    `SELECT x.mes, COALESCE(SUM(x.v), 0) as valorSaidas, SUM(x.v IS NULL OR x.v = 0) as saidasSemValor
+     FROM (SELECT k.mes, ${V} as v FROM cancelados k
+           WHERE k.ano = ? AND k.status IN ('DESISTIU','INADIMPLENTE','OBITO')) x
+     GROUP BY x.mes`,
+    [ano]
+  );
+  const valVendas = await query<any>(
+    `SELECT mes, COALESCE(SUM(valorPremio), 0) as valorVendas FROM vendas WHERE ano = ? GROUP BY mes`,
+    [ano]
+  );
+
   // Montar array com 12 meses
   const meses = Array.from({ length: 12 }, (_, i) => i + 1);
   return meses.map(mes => {
@@ -211,8 +229,16 @@ export async function entradaSaidaMensal(ano: number) {
     const e = entradas.find((r: any) => Number(r.mes) === mes);
     const totalSaidas = Number(s?.totalSaidas || 0);
     const totalNovos = Number(e?.totalNovos || 0);
+    const vs = valSaidas.find((r: any) => Number(r.mes) === mes);
+    const vv = valVendas.find((r: any) => Number(r.mes) === mes);
+    const valorVendas = Math.round(Number(vv?.valorVendas || 0) * 100) / 100;
+    const valorSaidas = Math.round(Number(vs?.valorSaidas || 0) * 100) / 100;
     return {
       mes,
+      valorVendas,
+      valorSaidas,
+      saldoValor: Math.round((valorVendas - valorSaidas) * 100) / 100,
+      saidasSemValor: Number(vs?.saidasSemValor || 0),
       totalNovos,
       totalSaidas,
       desistiu: Number(s?.desistiu || 0),
@@ -236,6 +262,10 @@ export async function entradaSaidaAcumulada(ano: number) {
       inadimplente: mensal.reduce((a, m) => a + m.inadimplente, 0),
       obito: mensal.reduce((a, m) => a + m.obito, 0),
       saldo: totalNovos - totalSaidas,
+      valorVendas: Math.round(mensal.reduce((a, m) => a + m.valorVendas, 0) * 100) / 100,
+      valorSaidas: Math.round(mensal.reduce((a, m) => a + m.valorSaidas, 0) * 100) / 100,
+      saldoValor: Math.round(mensal.reduce((a, m) => a + m.valorVendas - m.valorSaidas, 0) * 100) / 100,
+      saidasSemValor: mensal.reduce((a, m) => a + m.saidasSemValor, 0),
     },
   };
 }

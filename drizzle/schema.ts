@@ -453,6 +453,7 @@ export const cancelados = mysqlTable("cancelados", {
   produto: varchar("produto", { length: 255 }),
   status: mysqlEnum("status", ["DESISTIU", "INADIMPLENTE", "OBITO", "REGULACAO", "ALTERACAO_BENEFICIO", "RECUPERADO"]).notNull().default("INADIMPLENTE"),
   observacao: text("observacao"),
+  valorMensal: decimal("valorMensal", { precision: 15, scale: 2 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
