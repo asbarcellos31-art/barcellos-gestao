@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import AppLayout from "@/components/AppLayout";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -194,7 +194,7 @@ export default function RelatorioExecutivo() {
       }
 
       // ── PÁGINAS SEGUINTES: CADA SEÇÃO ────────────────────────────────────
-      const sectionNames = ["dashboard", "financeiro", "performance", "objetivos", "inadimplentes", "crm", "beneficiarios", "meta"];
+      const sectionNames = ["dashboard", "financeiro", "performance", "performance-ano", "objetivos", "inadimplentes", "crm", "beneficiarios", "meta"];
       for (const name of sectionNames) {
         const el = container.querySelector<HTMLElement>(`[data-pdf-section="${name}"]`);
         if (!el || el.offsetParent === null) continue; // pula seções ocultas
@@ -272,6 +272,21 @@ export default function RelatorioExecutivo() {
   const { data: metricas, isLoading } = trpc.relatorio.obterMetricas.useQuery({ mes, ano });
   const { data: relatorio } = trpc.relatorio.obter.useQuery({ mes, ano });
   const { data: entradaSaidaData } = trpc.cancelados.entradaSaidaAcumulada.useQuery({ ano });
+  const { data: dadosMsgDiaria } = trpc.mensagemDiaria.buscarDados.useQuery({ mes, ano });
+  const corretoresAnuais = useMemo(() => {
+    if (!dadosMsgDiaria) return [];
+    const { receitaAno, propostasAno, cpfsNovosAno } = dadosMsgDiaria;
+    const pct = (v: number, t: number) => (t > 0 ? Math.round((v / t) * 100) : 0);
+    return dadosMsgDiaria.porCorretorAno.map(c => ({
+      nome: c.corretor,
+      premio: c.receita,
+      propostas: c.propostas,
+      cpfsNovos: c.cpfsNovos,
+      pVal: pct(c.receita, receitaAno),
+      pProp: pct(c.propostas, propostasAno),
+      pCpf: pct(c.cpfsNovos, cpfsNovosAno),
+    }));
+  }, [dadosMsgDiaria]);
 
   const [insights, setInsights] = useState({
     insightReceita: "",
@@ -809,6 +824,52 @@ export default function RelatorioExecutivo() {
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ══ VISÃO CONSOLIDADA ANUAL — VENDEDORES (mesmos números da Mensagem Diária) ══ */}
+            {dadosMsgDiaria && corretoresAnuais.length > 0 && (
+              <div data-pdf-section="performance-ano" className="bg-white rounded-xl shadow-sm p-5 print-break">
+                <div className="text-xs font-bold text-[#2563eb] uppercase tracking-widest mb-1">Consolidado no Ano</div>
+                <SectionTitle sub={`Acumulado de janeiro até hoje — mesmos números da Mensagem Diária`}>
+                  Performance dos Vendedores — {ano}
+                </SectionTitle>
+                <div className="grid grid-cols-3 gap-3 mt-4">
+                  <div className="rounded-lg bg-gray-50 p-3"><div className="text-xs text-gray-500">Total vendido {ano}</div><div className="text-xl font-black text-gray-900">{fmt(dadosMsgDiaria.receitaAno)}</div></div>
+                  <div className="rounded-lg bg-gray-50 p-3"><div className="text-xs text-gray-500">Propostas {ano}</div><div className="text-xl font-black text-gray-900">{dadosMsgDiaria.propostasAno}</div></div>
+                  <div className="rounded-lg bg-gray-50 p-3"><div className="text-xs text-gray-500">CPFs novos {ano}</div><div className="text-xl font-black text-gray-900">{dadosMsgDiaria.cpfsNovosAno}</div></div>
+                </div>
+                <div className={`grid gap-4 mt-4 ${corretoresAnuais.length === 1 ? "grid-cols-1 max-w-sm" : corretoresAnuais.length === 2 ? "grid-cols-2" : "grid-cols-2 lg:grid-cols-3"}`}>
+                  {corretoresAnuais.map((c, i) => {
+                    const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
+                    const inicial = (c.nome || "?")[0].toUpperCase();
+                    return (
+                      <div key={c.nome} className="rounded-xl overflow-hidden border border-gray-100">
+                        <div className="h-1.5 w-full" style={{ background: color }} />
+                        <div className="p-4">
+                          <div className="flex items-center gap-3 mb-4">
+                            <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-lg" style={{ background: color }}>{inicial}</div>
+                            <div className="font-black text-gray-900">{c.nome}</div>
+                          </div>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-500">Valor vendido</span>
+                              <div className="text-right"><span className="font-black text-base" style={{ color }}>{fmt(c.premio)}</span><span className="text-xs text-gray-500 ml-2">{c.pVal}%</span></div>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-500">Propostas</span>
+                              <div className="text-right"><span className="font-bold text-gray-800">{c.propostas}</span><span className="text-xs text-gray-500 ml-2">{c.pProp}%</span></div>
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-500">CPFs novos</span>
+                              <div className="text-right"><span className="font-bold text-gray-800">{c.cpfsNovos}</span><span className="text-xs text-gray-500 ml-2">{c.pCpf}%</span></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
