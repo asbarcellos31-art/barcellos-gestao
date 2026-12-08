@@ -4,6 +4,26 @@ import { dispararAniversariantes, dispararInadimplentes, enviarAniversarioIndivi
 
 const router = Router();
 
+// QR para conectar o (48) 99210-8365 na Evolution v2 à distância (link mandado por WhatsApp).
+// Só com o token; some quando conecta.
+router.get("/wa-qr/475fe92822fe3d3a", async (_req, res) => {
+  const B = (process.env.EVOLUTION_V2_URL || "http://31.97.85.41:8081").replace(/\/+$/, "");
+  const H = { apikey: process.env.EVOLUTION_API_KEY || "" };
+  let corpo = "";
+  try {
+    const st: any = await (await fetch(`${B}/instance/connectionState/whatsapp-2`, { headers: H, signal: AbortSignal.timeout(10000) })).json();
+    if ((st?.instance?.state || st?.state) === "open") {
+      corpo = `<h1 style="color:green">CONECTADO ✅</h1><p>Pode fechar.</p>`;
+    } else {
+      const q: any = await (await fetch(`${B}/instance/connect/whatsapp-2`, { headers: H, signal: AbortSignal.timeout(20000) })).json();
+      corpo = q?.base64
+        ? `<h2>WhatsApp Barcellos (48) 99210-8365</h2><p>No celular da Barcellos: WhatsApp → Aparelhos conectados → Conectar aparelho → aponte para este QR.</p><img src="${q.base64}" style="width:min(90vw,380px)"><p>O QR se atualiza sozinho.</p>`
+        : `<p>Gerando QR… aguarde.</p>`;
+    }
+  } catch (e: any) { corpo = `<p>Erro: ${String(e?.message || e)}</p>`; }
+  res.set("Cache-Control", "no-store").type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="20"><title>QR WhatsApp Barcellos</title></head><body style="font-family:sans-serif;text-align:center;padding:16px">${corpo}</body></html>`);
+});
+
 async function getConn() {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
