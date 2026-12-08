@@ -29,6 +29,8 @@ import {
   reconectarInstancia,
   INSTANCIAS,
   evoBase,
+  EVOLUTION_V2_BASE,
+  conectadoNaV2,
 } from "./zapi";
 
 // Pool mysql2/promise para queries raw com parâmetros
@@ -163,7 +165,7 @@ export const whatsappRouter = router({
   statusConexao: publicProcedure.query(async () => {
     const [inst1, inst2, inst3] = await Promise.all([
       verificarConexaoEvolution(INSTANCIAS.inadimplencia),
-      verificarConexaoEvolution(INSTANCIAS.aniversario),
+      conectadoNaV2(INSTANCIAS.aniversario),
       verificarConexaoEvolution(INSTANCIAS.medicos),
     ]).catch(() => [{ conectado: false }, { conectado: false }, { conectado: false }]);
     return {
@@ -910,7 +912,8 @@ export const whatsappRouter = router({
   gerarQrCode: publicProcedure
     .input(z.object({ instancia: z.enum(["whatsapp-1", "whatsapp-2", "whatsapp-3"]) }))
     .mutation(async ({ input }) => {
-      const EVOLUTION_BASE_URL = evoBase(input.instancia);
+      // QR sempre no servidor novo (v2): a v1 não manda para contato novo. O envio troca sozinho quando conectar.
+      const EVOLUTION_BASE_URL = EVOLUTION_V2_BASE;
       const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
       if (!EVOLUTION_API_KEY) throw new Error("EVOLUTION_API_KEY não configurada");
 

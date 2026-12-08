@@ -31,6 +31,12 @@ async function checarV2(instancia: string) {
 }
 for (const i of ["whatsapp-1", "whatsapp-2", "whatsapp-3"]) { checarV2(i); setInterval(() => checarV2(i), 60000).unref?.(); }
 export function ehV2(instancia: string): boolean { return V2_ABERTA.get(instancia) === true; }
+export const EVOLUTION_V2_BASE = EVOLUTION_V2_URL;
+/** Estado só no servidor novo (usado na tela de QR para não fechar por causa da conexão antiga). */
+export async function conectadoNaV2(instancia: string): Promise<{ conectado: boolean }> {
+  await checarV2(instancia);
+  return { conectado: V2_ABERTA.get(instancia) === true };
+}
 export function evoBase(instancia: string): string { return ehV2(instancia) ? EVOLUTION_V2_URL : EVOLUTION_BASE_URL; }
 /** Corpo de mídia no formato da versão da instância. */
 function corpoMidia(instancia: string, numero: string, m: { mediatype: string; mimetype: string; media: string; fileName: string; caption: string }, delay = 1200) {
