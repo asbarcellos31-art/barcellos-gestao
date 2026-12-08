@@ -18,8 +18,19 @@ const EVOLUTION_API_KEY  = process.env.EVOLUTION_API_KEY || "";
 // Evolution v1.8.6 (porta 8080) não manda mais para contato novo ("bad-request", dez/2026).
 // Instâncias já migradas para a v2.3.7 (projeto evolution-novo, porta 8081):
 const EVOLUTION_V2_URL = (process.env.EVOLUTION_V2_URL || "http://31.97.85.41:8081").replace(/\/+$/, "");
-const INSTANCIAS_V2 = new Set((process.env.EVOLUTION_V2_INSTANCIAS ?? "").split(",").map(s => s.trim()).filter(Boolean));
-export function ehV2(instancia: string): boolean { return INSTANCIAS_V2.has(instancia); }
+// Usa a v2 automaticamente quando a instância de mesmo nome está conectada lá (checa a cada 60s).
+const V2_ABERTA = new Map<string, boolean>();
+async function checarV2(instancia: string) {
+  try {
+    const r = await fetch(`${EVOLUTION_V2_URL}/instance/connectionState/${instancia}`, { headers: { apikey: EVOLUTION_API_KEY }, signal: AbortSignal.timeout(8000) });
+    const j: any = await r.json();
+    const aberta = (j?.instance?.state || j?.state) === "open";
+    if (V2_ABERTA.get(instancia) !== aberta) console.log(`[Evolution] ${instancia} → ${aberta ? "v2 (8081)" : "v1 (8080)"}`);
+    V2_ABERTA.set(instancia, aberta);
+  } catch {}
+}
+for (const i of ["whatsapp-1", "whatsapp-2", "whatsapp-3"]) { checarV2(i); setInterval(() => checarV2(i), 60000).unref?.(); }
+export function ehV2(instancia: string): boolean { return V2_ABERTA.get(instancia) === true; }
 export function evoBase(instancia: string): string { return ehV2(instancia) ? EVOLUTION_V2_URL : EVOLUTION_BASE_URL; }
 /** Corpo de mídia no formato da versão da instância. */
 function corpoMidia(instancia: string, numero: string, m: { mediatype: string; mimetype: string; media: string; fileName: string; caption: string }, delay = 1200) {
