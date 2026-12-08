@@ -116,7 +116,7 @@ router.post("/email-automacoes/reenviar-falhas-aniversario", async (req, res) =>
           // Tenta sem DDI
           const telSemDDI = f.telefone.replace(/^55/, '');
           const [clienteRows2]: any = await conn.execute(
-            `SELECT id FROM clientes WHERE (celular LIKE ? OR telefone LIKE ?) AND LOWER(status) = 'ativo' LIMIT 1`,
+            `SELECT id FROM clientes WHERE (REGEXP_REPLACE(celular,'[^0-9]','') LIKE ? OR REGEXP_REPLACE(telefone,'[^0-9]','') LIKE ?) AND LOWER(status) = 'ativo' LIMIT 1`,
             [`%${telSemDDI}`, `%${telSemDDI}`]
           );
           if (!clienteRows2?.length) { erros++; console.log(`[ReenvioAniv] ${f.nome} (${f.telefone}): cliente ativo não encontrado`); continue; }
@@ -155,7 +155,7 @@ router.post("/email-automacoes/reenviar-aniversario-telefone", async (req, res) 
     } else {
       const telSemDDI = String(telefone).replace(/^55/, '');
       const [rows2]: any = await conn.execute(
-        `SELECT id FROM clientes WHERE (celular LIKE ? OR telefone LIKE ?) AND LOWER(status) = 'ativo' LIMIT 1`,
+        `SELECT id FROM clientes WHERE (REGEXP_REPLACE(celular,'[^0-9]','') LIKE ? OR REGEXP_REPLACE(telefone,'[^0-9]','') LIKE ?) AND LOWER(status) = 'ativo' LIMIT 1`,
         [`%${telSemDDI}`, `%${telSemDDI}`]
       );
       if (rows2?.length) clienteId = rows2[0].id;

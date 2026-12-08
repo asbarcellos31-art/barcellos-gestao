@@ -28,6 +28,7 @@ import {
   verificarConexaoEvolution,
   reconectarInstancia,
   INSTANCIAS,
+  evoBase,
 } from "./zapi";
 
 // Pool mysql2/promise para queries raw com parâmetros
@@ -909,7 +910,7 @@ export const whatsappRouter = router({
   gerarQrCode: publicProcedure
     .input(z.object({ instancia: z.enum(["whatsapp-1", "whatsapp-2", "whatsapp-3"]) }))
     .mutation(async ({ input }) => {
-      const EVOLUTION_BASE_URL = process.env.EVOLUTION_API_URL || "http://31.97.85.41:8080";
+      const EVOLUTION_BASE_URL = evoBase(input.instancia);
       const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
       if (!EVOLUTION_API_KEY) throw new Error("EVOLUTION_API_KEY não configurada");
 
@@ -978,7 +979,7 @@ export const whatsappRouter = router({
       }))
     }))
     .mutation(async ({ input }) => {
-      const EVOLUTION_BASE_URL = process.env.EVOLUTION_API_URL || "http://31.97.85.41:8080";
+      const EVOLUTION_BASE_URL = evoBase("whatsapp-2");
       const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
       if (!EVOLUTION_API_KEY) throw new Error("EVOLUTION_API_KEY não configurada");
       const INSTANCIA = "whatsapp-2";

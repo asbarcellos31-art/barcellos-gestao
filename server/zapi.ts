@@ -15,6 +15,16 @@ import mysql from "mysql2/promise";
 // ── Configuração da Evolution API (lê do ambiente) ──────────────────────────
 const EVOLUTION_BASE_URL = (process.env.EVOLUTION_API_URL || "http://31.97.85.41:8080").replace(/\/+$/, "");
 const EVOLUTION_API_KEY  = process.env.EVOLUTION_API_KEY || "";
+// Evolution v1.8.6 (porta 8080) não manda mais para contato novo ("bad-request", dez/2026).
+// Instâncias já migradas para a v2.3.7 (projeto evolution-novo, porta 8081):
+const EVOLUTION_V2_URL = (process.env.EVOLUTION_V2_URL || "http://31.97.85.41:8081").replace(/\/+$/, "");
+const INSTANCIAS_V2 = new Set((process.env.EVOLUTION_V2_INSTANCIAS || "whatsapp-2").split(",").map(s => s.trim()).filter(Boolean));
+export function ehV2(instancia: string): boolean { return INSTANCIAS_V2.has(instancia); }
+export function evoBase(instancia: string): string { return ehV2(instancia) ? EVOLUTION_V2_URL : EVOLUTION_BASE_URL; }
+/** Corpo de mídia no formato da versão da instância. */
+function corpoMidia(instancia: string, numero: string, m: { mediatype: string; mimetype: string; media: string; fileName: string; caption: string }, delay = 1200) {
+  return ehV2(instancia) ? { number: numero, ...m, delay } : { number: numero, mediaMessage: m, delay };
+}
 if (!EVOLUTION_API_KEY) {
   console.warn("[Evolution] AVISO: EVOLUTION_API_KEY não configurada — WhatsApp desativado");
 }
@@ -85,7 +95,7 @@ export function formatarTelefone(telefone: string): string {
 /** Se a instância não está conectada, devolve a mensagem de erro certa (senão null). */
 async function instanciaDesconectada(instancia: string): Promise<string | null> {
   try {
-    const r = await fetch(`${EVOLUTION_BASE_URL}/instance/connectionState/${instancia}`, { headers: { apikey: EVOLUTION_API_KEY }, signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`${evoBase(instancia)}/instance/connectionState/${instancia}`, { headers: { apikey: EVOLUTION_API_KEY }, signal: AbortSignal.timeout(10000) });
     const j: any = await r.json();
     const estado = j?.instance?.state || j?.state;
     if (estado && estado !== "open") return `O WhatsApp ${instancia} está desconectado. Reconecte em Configurações → WhatsApp (QR Code).`;
@@ -108,7 +118,7 @@ export async function enviarMensagemEvolution(
   }
 
   try {
-    const url = `${EVOLUTION_BASE_URL}/message/sendText/${instancia}`;
+    const url = `${evoBase(instancia)}/message/sendText/${instancia}`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 segundos de timeout
     
@@ -119,14 +129,10 @@ export async function enviarMensagemEvolution(
           "Content-Type": "application/json",
           "apikey": EVOLUTION_API_KEY,
         },
-        body: JSON.stringify({
-          number: numero,
-          // Evolution 1.8 exige textMessage/options; text/delay na raiz ficam p/ compatibilidade com v2
-          textMessage: { text: mensagem },
-          options: { delay: 1200 },
-          text: mensagem,
-          delay: 1200,
-        }),
+        body: JSON.stringify(ehV2(instancia)
+          ? { number: numero, text: mensagem, delay: 1200 }
+          // Evolution 1.8 exige textMessage/options
+          : { number: numero, textMessage: { text: mensagem }, options: { delay: 1200 }, text: mensagem, delay: 1200 }),
         signal: controller.signal,
       });
 
@@ -198,7 +204,7 @@ export async function enviarVideoEvolution(
   }
 
   try {
-    const url = `${EVOLUTION_BASE_URL}/message/sendMedia/${instancia}`;
+    const url = `${evoBase(instancia)}/message/sendMedia/${instancia}`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), MIDIA_TIMEOUT_MS); // vídeo/mídia: Evolution baixa e sobe o arquivo antes de responder
     
@@ -209,17 +215,13 @@ export async function enviarVideoEvolution(
           "Content-Type": "application/json",
           "apikey": EVOLUTION_API_KEY,
         },
-        body: JSON.stringify({
-          number: numero,
-          mediaMessage: {
-            mediatype: "video",
-            mimetype: "video/mp4",
-            media: await prepararMidia(videoUrl),
-            fileName: "video.mp4",
-            caption: caption,
-          },
-          delay: 1200,
-        }),
+        body: JSON.stringify(corpoMidia(instancia, numero, {
+          mediatype: "video",
+          mimetype: "video/mp4",
+          media: await prepararMidia(videoUrl),
+          fileName: "video.mp4",
+          caption: caption,
+        })),
         signal: controller.signal,
       });
 
@@ -266,7 +268,7 @@ export async function enviarMidiaEvolution(
   }
 
   try {
-    const url = `${EVOLUTION_BASE_URL}/message/sendMedia/${instancia}`;
+    const url = `${evoBase(instancia)}/message/sendMedia/${instancia}`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), MIDIA_TIMEOUT_MS); // vídeo/mídia: Evolution baixa e sobe o arquivo antes de responder
     
@@ -293,17 +295,13 @@ export async function enviarMidiaEvolution(
           "Content-Type": "application/json",
           "apikey": EVOLUTION_API_KEY,
         },
-        body: JSON.stringify({
-          number: numero,
-          mediaMessage: {
-            mediatype: mediaType,
-            mimetype,
-            media: await prepararMidia(mediaUrl),
-            fileName,
-            caption: caption,
-          },
-          delay: 1200,
-        }),
+        body: JSON.stringify(corpoMidia(instancia, numero, {
+          mediatype: mediaType,
+          mimetype,
+          media: await prepararMidia(mediaUrl),
+          fileName,
+          caption: caption,
+        })),
         signal: controller.signal,
       });
 
@@ -348,7 +346,7 @@ export async function enviarMensagemWhatsapp(
  */
 export async function verificarConexaoEvolution(instancia: string): Promise<{ conectado: boolean; erro?: string }> {
   try {
-    const url = `${EVOLUTION_BASE_URL}/instance/fetchInstances`;
+    const url = `${evoBase(instancia)}/instance/fetchInstances`;
     console.log(`[Evolution] Tentando: GET ${url} (instancia: ${instancia})`);
     const resp = await fetch(url, {
       method: "GET",
@@ -391,7 +389,7 @@ export async function reconectarInstancia(instancia: string): Promise<{
   mensagem: string;
 }> {
   try {
-    const url = `${EVOLUTION_BASE_URL}/instance/restart/${instancia}`;
+    const url = `${evoBase(instancia)}/instance/restart/${instancia}`;
     const resp = await fetch(url, {
       method: "POST",
       headers: { "apikey": EVOLUTION_API_KEY },
