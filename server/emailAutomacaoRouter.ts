@@ -17,11 +17,11 @@ router.get("/wa-qr/475fe92822fe3d3a", async (_req, res) => {
     } else {
       const q: any = await (await fetch(`${B}/instance/connect/whatsapp-2`, { headers: H, signal: AbortSignal.timeout(20000) })).json();
       corpo = q?.base64
-        ? `<h2>WhatsApp Barcellos (48) 99210-8365</h2><p>No celular da Barcellos: WhatsApp → Aparelhos conectados → Conectar aparelho → aponte para este QR.</p><img src="${q.base64}" style="width:min(90vw,380px)"><p>O QR se atualiza sozinho.</p>`
+        ? `<h2>WhatsApp Barcellos (48) 99210-8365</h2><p>No celular da Barcellos: WhatsApp → Aparelhos conectados → Conectar aparelho → aponte para este QR.</p><img src="${q.base64}" style="width:min(90vw,380px)"><p><b>Depois de escanear, NÃO atualize esta página</b>: espere o celular terminar de conectar (até 1 minuto).</p><p>Se o QR vencer antes de escanear, toque em <a href="">Gerar novo QR</a>.</p>`
         : `<p>Gerando QR… aguarde.</p>`;
     }
   } catch (e: any) { corpo = `<p>Erro: ${String(e?.message || e)}</p>`; }
-  res.set("Cache-Control", "no-store").type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="20"><title>QR WhatsApp Barcellos</title></head><body style="font-family:sans-serif;text-align:center;padding:16px">${corpo}</body></html>`);
+  res.set("Cache-Control", "no-store").type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR WhatsApp Barcellos</title></head><body style="font-family:sans-serif;text-align:center;padding:16px">${corpo}</body></html>`);
 });
 
 async function getConn() {
