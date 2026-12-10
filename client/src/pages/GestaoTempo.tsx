@@ -1437,7 +1437,7 @@ export default function GestaoTempo() {
             </div>
           )}          {/* ─── MODAL EDIÇÃO DE LEMBRETE ─────────────────────────────────────────────────────── */}
           <Dialog open={editLembreteId !== null} onOpenChange={open => { if (!open) setEditLembreteId(null); }}>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Bell className="w-4 h-4 text-amber-500" /> Editar Lembrete
@@ -1505,7 +1505,7 @@ export default function GestaoTempo() {
           </Dialog>
           {/* ─── MODAL EDIÇÃO DE TEMPO DE TAREFA CONCLUÍDA ──────────────────── */}
           <Dialog open={editTempoTarefa !== null} onOpenChange={open => { if (!open) setEditTempoTarefa(null); }}>
-            <DialogContent className="max-w-sm">
+            <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-blue-500" /> Editar Tempo Registrado
@@ -1899,7 +1899,7 @@ export default function GestaoTempo() {
 
         {/* ─── MODAL DE TAREFA ─────────────────────────────────────────────── */}
         <Dialog open={modalAberto} onOpenChange={(open) => { setModalAberto(open); if (!open) { setModoDuplicacao(false); setTarefaEditando(null); } }}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{modoDuplicacao ? "Duplicar Tarefa" : tarefaEditando ? "Editar Tarefa" : "Nova Tarefa"}</DialogTitle>
             </DialogHeader>
@@ -2009,7 +2009,7 @@ export default function GestaoTempo() {
               </div>
               <div>
                 <Label>Descrição</Label>
-                <Textarea value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} placeholder="Detalhes opcionais..." rows={2} />
+                <Textarea value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} placeholder="Detalhes opcionais..." rows={8} className="min-h-[160px] max-h-[45vh] overflow-y-auto resize-y" />
               </div>
             </div>
             <DialogFooter>
@@ -2023,7 +2023,7 @@ export default function GestaoTempo() {
 
         {/* ─── DIALOG: EXCLUIR TAREFA RECORRENTE ───────────────────────────── */}
         <Dialog open={deleteConfirm !== null} onOpenChange={open => { if (!open) setDeleteConfirm(null); }}>
-          <DialogContent className="max-w-sm">
+          <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-red-600">
                 <Trash2 className="w-4 h-4" /> Excluir tarefa recorrente
