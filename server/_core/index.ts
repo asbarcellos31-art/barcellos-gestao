@@ -9,6 +9,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { exportRouter } from "../exportRouter";
 import uploadRouter from "../uploadRouter";
+import vendedoraCrmRouter from "../vendedoraCrmRouter";
 import emailMarketingRouter from "../emailMarketingRouter";
 import emailAutomacaoRouter from "../emailAutomacaoRouter";
 import inadimplentesEnriquecerRouter from "../inadimplentesEnriquecerRouter";
@@ -152,6 +153,7 @@ async function startServer() {
   app.use("/api", inadimplentesEnriquecerRouter);
   app.use("/api", magBoletosExpressRouter);
   app.use("/api", magComissoesPendentesExpressRouter);
+  app.use("/api", vendedoraCrmRouter);
 
   // Endpoint temporário: cruza lista de servidores com base de clientes
   app.post("/api/cruzar-servidores", async (req: any, res: any) => {
