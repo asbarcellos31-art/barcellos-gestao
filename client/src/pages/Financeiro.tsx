@@ -1440,7 +1440,7 @@ function TabProjecoes() {
 
 // ─── Página Principal ─────────────────────────────────────────────────────────
 export default function Financeiro() {
-  const [ano, setAno] = useState(2026);
+  const [ano, setAno] = useState(new Date().getFullYear());
 
   return (
     <AppLayout>

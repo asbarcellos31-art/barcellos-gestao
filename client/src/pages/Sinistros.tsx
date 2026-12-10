@@ -476,7 +476,7 @@ export default function Sinistros() {
         {/* ─── Aba Mensal ────────────────────────────────────────────────── */}
         <TabsContent value="mensal">
           <Card>
-            <CardHeader><CardTitle>Acompanhamento Mensal 2026</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Acompanhamento Mensal</CardTitle></CardHeader>
             <CardContent>
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 border-b">
