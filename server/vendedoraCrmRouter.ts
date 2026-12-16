@@ -40,8 +40,9 @@ router.post("/vendedora/crm-sync", async (req, res) => {
       const ex = (rows as any[])[0];
       if (!ex) {
         await pool.execute(
-          `INSERT INTO crm_leads (nome, telefone, cidade, status, observacao, origem, vendedor, mes, ano, dataEntrega) VALUES (?,?,?,?,?,?, 'FERNANDA', ?, ?, ?)`,
+          `INSERT INTO crm_leads (nome, telefone, cidade, status, observacao, origem, vendedor, mes, ano, dataEntrega) VALUES (?,?,?,?,?,?,?, ?, ?, ?)`,
           [l.nome.toUpperCase(), l.telefone, l.cidade ?? null, l.status, mesclarObs(null, l.bloco), l.origem,
+           String(l.vendedor || "FERNANDA").toUpperCase(),
            agora.getUTCMonth() + 1, agora.getUTCFullYear(), l.data ?? agora.toISOString().slice(0, 10)]
         );
         inseridos++;
