@@ -885,6 +885,7 @@ export async function metricasLeads(ano?: number, mes?: number, vendedor?: strin
     fechamento,
     recusado: Number(totais?.recusado || 0),
     enviado: Number(totais?.enviado || 0),
+    parouResponder: Number(totais?.parouResponder || 0),
     totalValorEstimado: Number(totais?.totalValorEstimado || 0),
     taxaConversao: total > 0 ? Math.round((fechamento / total) * 100) : 0,
     mensal: mensalRows.map(m => ({
