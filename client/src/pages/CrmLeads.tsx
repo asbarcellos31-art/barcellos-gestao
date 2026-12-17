@@ -797,6 +797,40 @@ export default function CrmLeads() {
             ))}
           </div>
 
+          {/* Filtro por status - Mensal (filtra a lista; o funil continua mostrando o mês inteiro) */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-muted-foreground font-medium">Status:</span>
+            <button
+              onClick={() => setStatusFiltro("todos")}
+              className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                statusFiltro === "todos" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"
+              }`}
+            >
+              Todos
+            </button>
+            {Object.entries(STATUS_LEAD).map(([key, val]) => (
+              <button
+                key={key}
+                onClick={() => setStatusFiltro(key)}
+                className={`px-3 py-1.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                  statusFiltro === key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${val.dot}`} />
+                {val.label} ({contagemMensal(key)})
+              </button>
+            ))}
+            {origens.length > 0 && (
+              <Select value={origemFiltro} onValueChange={setOrigemFiltro}>
+                <SelectTrigger className="w-52 h-8 text-xs"><SelectValue placeholder="Origem" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todas as origens</SelectItem>
+                  {origens.map(o => <SelectItem key={o.id} value={o.nome}>{o.nome}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
           {/* Funil do mês */}
           <div>
             <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
