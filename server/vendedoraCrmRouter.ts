@@ -12,7 +12,7 @@ const ORDEM: Record<string, number> = { AGUARDANDO: 0, "SEM CONTATO": 1, "EM CON
 const TRAVADOS = new Set(["ENVIADO", "FECHAMENTO", "RECUSADO"]);
 const INI = "[AGENTE]", FIM = "[/AGENTE]";
 
-type LeadSync = { origem: string; nome: string; telefone: string; cidade?: string; status: string; bloco: string; data?: string; vendedor?: string };
+type LeadSync = { origem: string; nome: string; telefone: string; cidade?: string; status: string; bloco: string; data?: string; vendedor?: string; numeroErrado?: boolean };
 
 function mesclarObs(atual: string | null, bloco: string): string {
   const txt = atual ?? "";
@@ -54,6 +54,8 @@ router.post("/vendedora/crm-sync", async (req, res) => {
         // "Parou de responder" <-> "Em contato": o cliente some (vira PAROU) e, se voltar a falar, volta para EM CONTATO
         else if (l.status === "PAROU DE RESPONDER" && ex.status === "EM CONTATO") novo = l.status;
         else if (l.status === "EM CONTATO" && ex.status === "PAROU DE RESPONDER") novo = l.status;
+        // número errado volta para SEM CONTATO (reciclagem: buscar número novo de tempos em tempos)
+        if (l.numeroErrado) novo = "SEM CONTATO";
       }
       const obs = mesclarObs(ex.observacao, l.bloco);
       if (novo !== ex.status || obs !== (ex.observacao ?? "")) {
