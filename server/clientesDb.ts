@@ -860,6 +860,7 @@ export async function metricasLeads(ano?: number, mes?: number, vendedor?: strin
     fechamento: sql<number>`SUM(CASE WHEN status = 'FECHAMENTO' THEN 1 ELSE 0 END)`,
     recusado: sql<number>`SUM(CASE WHEN status = 'RECUSADO' THEN 1 ELSE 0 END)`,
     enviado: sql<number>`SUM(CASE WHEN status = 'ENVIADO' THEN 1 ELSE 0 END)`,
+    parouResponder: sql<number>`SUM(CASE WHEN status = 'PAROU DE RESPONDER' THEN 1 ELSE 0 END)`,
     totalValorEstimado: sql<string>`COALESCE(SUM(valorEstimado), 0)`,
   }).from(crmLeads).where(where);
 

@@ -8,11 +8,11 @@ import { getPool } from "./sharedPool";
 // preservando o que a Fernanda escrever fora desse bloco.
 
 const router = Router();
-const ORDEM: Record<string, number> = { AGUARDANDO: 0, "SEM CONTATO": 1, "EM CONTATO": 2, AGENDAMENTO: 3, ENVIADO: 4, FECHAMENTO: 5 };
+const ORDEM: Record<string, number> = { AGUARDANDO: 0, "SEM CONTATO": 1, "EM CONTATO": 2, "PAROU DE RESPONDER": 2, AGENDAMENTO: 3, ENVIADO: 4, FECHAMENTO: 5 };
 const TRAVADOS = new Set(["ENVIADO", "FECHAMENTO", "RECUSADO"]);
 const INI = "[AGENTE]", FIM = "[/AGENTE]";
 
-type LeadSync = { origem: string; nome: string; telefone: string; cidade?: string; status: string; bloco: string; data?: string };
+type LeadSync = { origem: string; nome: string; telefone: string; cidade?: string; status: string; bloco: string; data?: string; vendedor?: string };
 
 function mesclarObs(atual: string | null, bloco: string): string {
   const txt = atual ?? "";
@@ -51,6 +51,9 @@ router.post("/vendedora/crm-sync", async (req, res) => {
       let novo = ex.status as string;
       if (!TRAVADOS.has(ex.status)) {
         if (l.status === "RECUSADO" || (ORDEM[l.status] ?? -1) > (ORDEM[ex.status] ?? -1)) novo = l.status;
+        // "Parou de responder" <-> "Em contato": o cliente some (vira PAROU) e, se voltar a falar, volta para EM CONTATO
+        else if (l.status === "PAROU DE RESPONDER" && ex.status === "EM CONTATO") novo = l.status;
+        else if (l.status === "EM CONTATO" && ex.status === "PAROU DE RESPONDER") novo = l.status;
       }
       const obs = mesclarObs(ex.observacao, l.bloco);
       if (novo !== ex.status || obs !== (ex.observacao ?? "")) {

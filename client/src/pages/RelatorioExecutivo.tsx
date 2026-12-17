@@ -1154,7 +1154,7 @@ export default function RelatorioExecutivo() {
                       const STATUS_CORES: Record<string, string> = {
                         "AGUARDANDO": "#9ca3af", "SEM CONTATO": "#6b7280",
                         "EM CONTATO": "#3b82f6", "AGENDAMENTO": "#f59e0b",
-                        "FECHAMENTO": "#8b5cf6", "RECUSADO": "#ef4444", "ENVIADO": "#10b981",
+                        "FECHAMENTO": "#8b5cf6", "RECUSADO": "#ef4444", "ENVIADO": "#10b981", "PAROU DE RESPONDER": "#f59e0b",
                       };
                       const vendedores = Object.keys(m.leadsDetalhadoPorVendedor);
                       const mesesComDados = Array.from(new Set(

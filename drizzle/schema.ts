@@ -336,7 +336,7 @@ export const crmLeads = mysqlTable("crm_leads", {
   dataEntrega: date("dataEntrega"),
   mes: int("mes"),
   ano: int("ano"),
-  status: mysqlEnum("status", ["AGUARDANDO", "SEM CONTATO", "EM CONTATO", "AGENDAMENTO", "FECHAMENTO", "RECUSADO", "ENVIADO"]).default("AGUARDANDO").notNull(),
+  status: mysqlEnum("status", ["AGUARDANDO", "SEM CONTATO", "EM CONTATO", "AGENDAMENTO", "FECHAMENTO", "RECUSADO", "ENVIADO", "PAROU DE RESPONDER"]).default("AGUARDANDO").notNull(),
   valorEstimado: decimal("valorEstimado", { precision: 15, scale: 2 }),
   historico: text("historico"),
   observacao: text("observacao"),

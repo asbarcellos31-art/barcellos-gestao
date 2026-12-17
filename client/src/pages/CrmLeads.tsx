@@ -28,6 +28,7 @@ const STATUS_LEAD: Record<string, { label: string; cls: string; dot: string; met
   "FECHAMENTO":   { label: "Fechamento",   cls: "bg-green-100 text-green-700 border-green-300",    dot: "bg-green-500",  metricaKey: "fechamento" },
   "RECUSADO":     { label: "Recusado",     cls: "bg-red-100 text-red-700 border-red-300",          dot: "bg-red-500",    metricaKey: "recusado" },
   "ENVIADO":      { label: "Enviado",      cls: "bg-teal-100 text-teal-700 border-teal-300",       dot: "bg-teal-500",   metricaKey: "enviado" },
+  "PAROU DE RESPONDER": { label: "Parou de responder", cls: "bg-amber-100 text-amber-800 border-amber-300", dot: "bg-amber-500", metricaKey: "parouResponder" },
 };
 
 const MESES_FULL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
@@ -52,7 +53,7 @@ type LeadForm = {
   logradouro: string; numero: string; complemento: string;
   bairro: string; cidade: string; uf: string;
   dataEntrega: string; mes: string; ano: string;
-  status: "AGUARDANDO" | "SEM CONTATO" | "EM CONTATO" | "AGENDAMENTO" | "FECHAMENTO" | "RECUSADO" | "ENVIADO";
+  status: "AGUARDANDO" | "SEM CONTATO" | "EM CONTATO" | "AGENDAMENTO" | "FECHAMENTO" | "RECUSADO" | "ENVIADO" | "PAROU DE RESPONDER";
   valorEstimado: string; historico: string; observacao: string; dataFechamento: string;
   origem: string; vendedor: string;
 };
@@ -461,7 +462,7 @@ export default function CrmLeads() {
           const nome = nomeIdx >= 0 ? String(row[nomeIdx] || "").trim() : "";
           if (!nome) continue;
           const statusRaw = statusIdx >= 0 ? String(row[statusIdx] || "").trim().toUpperCase() : "AGUARDANDO";
-          const statusMap: Record<string, string> = { "AGUARDANDO": "AGUARDANDO", "SEM CONTATO": "SEM CONTATO", "EM CONTATO": "EM CONTATO", "AGENDAMENTO": "AGENDAMENTO", "FECHAMENTO": "FECHAMENTO", "RECUSADO": "RECUSADO", "ENVIADO": "ENVIADO" };
+          const statusMap: Record<string, string> = { "AGUARDANDO": "AGUARDANDO", "SEM CONTATO": "SEM CONTATO", "EM CONTATO": "EM CONTATO", "AGENDAMENTO": "AGENDAMENTO", "FECHAMENTO": "FECHAMENTO", "RECUSADO": "RECUSADO", "ENVIADO": "ENVIADO", "PAROU DE RESPONDER": "PAROU DE RESPONDER" };
           const valorRaw = valorIdx >= 0 ? parseFloat(String(row[valorIdx] || "0").replace(",", ".")) : null;
           payloads.push({ nome, cpf: null, telefone: telIdx >= 0 ? (String(row[telIdx] || "").trim().slice(0, 30) || null) : null,
             dataEntrega: dataIdx >= 0 && row[dataIdx] ? String(row[dataIdx]) : null,
@@ -659,7 +660,7 @@ export default function CrmLeads() {
     const map: Record<string, string> = {
       "AGUARDANDO": "aguardando", "SEM CONTATO": "semContato",
       "EM CONTATO": "emContato", "AGENDAMENTO": "agendamento",
-      "FECHAMENTO": "fechamento", "RECUSADO": "recusado", "ENVIADO": "enviado",
+      "FECHAMENTO": "fechamento", "RECUSADO": "recusado", "ENVIADO": "enviado", "PAROU DE RESPONDER": "parouResponder",
     };
     return Number(m[map[key]] || 0);
   };
@@ -671,7 +672,7 @@ export default function CrmLeads() {
     const map: Record<string, string> = {
       "AGUARDANDO": "aguardando", "SEM CONTATO": "semContato",
       "EM CONTATO": "emContato", "AGENDAMENTO": "agendamento",
-      "FECHAMENTO": "fechamento", "RECUSADO": "recusado", "ENVIADO": "enviado",
+      "FECHAMENTO": "fechamento", "RECUSADO": "recusado", "ENVIADO": "enviado", "PAROU DE RESPONDER": "parouResponder",
     };
     return Number(m[map[key]] || 0);
   };

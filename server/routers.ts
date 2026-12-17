@@ -657,7 +657,7 @@ export const appRouter = router({
         dataEntrega: z.string().optional().nullable(),
         mes: z.number().optional().nullable(),
         ano: z.number().optional().nullable(),
-        status: z.enum(["AGUARDANDO", "SEM CONTATO", "EM CONTATO", "AGENDAMENTO", "FECHAMENTO", "RECUSADO", "ENVIADO"]).optional(),
+        status: z.enum(["AGUARDANDO", "SEM CONTATO", "EM CONTATO", "AGENDAMENTO", "FECHAMENTO", "RECUSADO", "ENVIADO", "PAROU DE RESPONDER"]).optional(),
         valorEstimado: z.number().optional().nullable(),
         historico: z.string().optional().nullable(),
         observacao: z.string().optional().nullable(),
