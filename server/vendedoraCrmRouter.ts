@@ -70,4 +70,17 @@ router.post("/vendedora/crm-sync", async (req, res) => {
   }
 });
 
+// Leitura para o relatório semanal das vendedoras: status atual no CRM (o que a Fernanda/Nayara marcaram também conta)
+router.post("/vendedora/crm-status", async (req, res) => {
+  const token = process.env.VENDEDORA_SYNC_TOKEN;
+  if (!token || req.headers["x-sync-token"] !== token) return res.status(401).json({ error: "não autorizado" });
+  const origens = (req.body?.origens ?? []) as string[];
+  if (!origens.length) return res.json({ leads: [] });
+  const [rows]: any = await getPool().execute(
+    `SELECT nome, origem, status, REGEXP_REPLACE(COALESCE(telefone,''),'[^0-9]','') fone FROM crm_leads WHERE origem IN (${origens.map(() => "?").join(",")})`,
+    origens
+  );
+  res.json({ leads: rows });
+});
+
 export default router;
